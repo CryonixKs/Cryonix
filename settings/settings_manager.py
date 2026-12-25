@@ -10,6 +10,7 @@ DEFAULTS: dict[str, Any] = {
     "unexpected_behaviors": True,
     "glitch_frequency": 1.0,
     "dialogues_enabled": True,
+    "voice_enabled": False,
     "camera_enabled": False,
     "spotify_enabled": True,
     "visual_glitch_level": 1,
