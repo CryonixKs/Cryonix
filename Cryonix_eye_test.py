@@ -642,6 +642,7 @@ def main():
     # Notificaciones independientes: se activan al dejar de mirar/minimizar Cryonix.
     fuera_de_foco_anterior = False
     notificacion_siguiente = ahora + 3.0
+    notificacion_forzada_hasta = 0.0
 
     while True:
         if window_modes.poll_global_hotkey() and compact:
@@ -715,6 +716,11 @@ def main():
                     ajustes.set("visual_glitch_level", 2)
                     aviso_travesura = "TEST LAB // RÁFAGA GLITCH"
                     aviso_hasta = ahora + 2.5
+                elif action and action[0] == "test_notification":
+                    notification_overlay.show("PRUEBA DE NOTIFICACIÓN // CRYONIX SIGUE AQUÍ", 7.0)
+                    notificacion_forzada_hasta = ahora + 7.0
+                    aviso_travesura = "TEST LAB // BURBUJA FLOTANTE"
+                    aviso_hasta = ahora + 2.0
                 elif action and action[0] == "arm_hostile":
                     hostile.arm()
                     hostile.handle_close_attempt()  # Simula el primer intento, sin cerrar la aplicación.
@@ -975,7 +981,7 @@ def main():
                 pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
         else:
             dibujar_marco_cryonix(pantalla, ahora)
-        notification_overlay.update(focused=(not compact or window_modes.is_focused()))
+        notification_overlay.update(focused=(not compact or window_modes.is_focused()) and ahora >= notificacion_forzada_hasta)
         pygame.display.flip()
         reloj.tick(30)
 
