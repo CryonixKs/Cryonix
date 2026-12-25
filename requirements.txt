@@ -1,2 +1,5 @@
 pygame>=2.5.0
+# Detección de la sesión multimedia de Windows (Spotify)
+winrt-runtime>=3.2.0
+winrt-Windows.Media.Control>=3.2.0
 # Cámara opcional: pip install "opencv-python<5"
