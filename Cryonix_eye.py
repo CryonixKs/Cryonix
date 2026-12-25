@@ -575,6 +575,7 @@ def main():
                         cam.encender()
                     else:
                         cam.apagar()
+                nivel = int(ajustes.get("visual_glitch_level", nivel))
                 continue
             if ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
@@ -684,8 +685,11 @@ def main():
         if msg != ultimo_msg: ultimo_msg, desde = msg, ahora
         txt = ui.render(msg, True, (217,194,255), (11,5,18))
         if preguntar or ahora - desde < 3: pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
-        dialogos.actualizar(ahora)
-        dialogos.dibujar(pantalla, ahora)
+        if ajustes.get("dialogues_enabled", True):
+            dialogos.actualizar(ahora)
+            dialogos.dibujar(pantalla, ahora)
+        else:
+            dialogos.ultima = ""
         menu.draw(pantalla)
         pygame.display.flip()
         reloj.tick(30)
