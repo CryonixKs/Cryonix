@@ -837,7 +837,7 @@ def main():
                 aviso_travesura = 'APP PRANK // ' + app_pranks.last_result
                 aviso_hasta = ahora + 4.5
                 if ajustes.get('dialogues_enabled', True):
-                    dialogos.ultima = random.choice(('¿ESA VENTANA ERA IMPORTANTE? UPS.', 'Te abrí algo. De nada. O quizá no.', 'Cerré una ventana. No preguntes cuál.', 'ABSOLUTE CHAOS // multitarea involuntaria.'))
+                    dialogos.ultima = dialogos.generar("app_prank")
                     dialogos.hasta = ahora + 4.5
             prox_app_prank = ahora + (random.uniform(22, 38) if hacker.active else random.uniform(45, 85))
         if evento and evento != glitches.event_id:
