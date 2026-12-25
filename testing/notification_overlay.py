@@ -37,6 +37,7 @@ class NotificationOverlay:
         self.animation = "hidden"
         self.animation_started = 0.0
         self.animation_duration = 0.24
+        self.theme = "original"
         self._apply_no_activate()
 
     def _apply_no_activate(self):
@@ -62,6 +63,9 @@ class NotificationOverlay:
             )
         except Exception:
             pass
+
+    def set_theme(self, theme):
+        self.theme = theme if theme in ("original", "vigilia", "angel") else "original"
 
     def show(self, message, remaining=4.8):
         if not message:
@@ -98,13 +102,12 @@ class NotificationOverlay:
         c = self.canvas
         c.delete("all")
         x = 5 + int(offset)
-        # Main card and its neon edges.
-        c.create_rectangle(x, 4, x + 339, 78, fill="#0c071d", outline="#a85cff", width=2)
-        c.create_line(x + 13, 5, x + 100, 5, fill="#23dfff", width=2)
-        c.create_text(
-            x + 13, 17, anchor="w", text="◈  CRYONIX  //  NOTIFICACIÓN",
-            fill="#d3a2ff", font=("Consolas", 9, "bold")
-        )
+        angel = self.theme == "angel"
+        bg, edge = ("#fffaf0", "#d5ad55") if angel else ("#0c071d", "#a85cff")
+        accent, heading, body = ("#f1d58b", "#98742e", "#59451f") if angel else ("#23dfff", "#d3a2ff", "#f4edff")
+        c.create_rectangle(x, 4, x + 339, 78, fill=bg, outline=edge, width=2)
+        c.create_line(x + 13, 5, x + 100, 5, fill=accent, width=2)
+        c.create_text(x + 13, 17, anchor="w", text="✧  CRYONIX  //  NOTIFICACIÓN", fill=heading, font=("Consolas", 9, "bold"))
 
         words, lines, current = message.split(), [], ""
         for word in words:
@@ -118,15 +121,21 @@ class NotificationOverlay:
             lines.append(current)
         c.create_text(
             x + 13, 42, anchor="nw", text="\n".join(lines[:2]),
-            fill="#f4edff", font=(family, 10, "bold"), width=310
+            fill=body, font=(family, 10, "bold"), width=310
         )
         c.create_polygon(
             x + 160, 78, x + 179, 78, x + 169, 87,
             fill="#0c071d", outline="#a85cff"
         )
 
-        # Fragmentos horizontales cian/magenta: se desplazan durante el glitch.
-        if glitch > 0.05:
+        # ANGEL sustituye los fragmentos por destellos suaves.
+        if angel:
+            for i in range(4):
+                sx = x + 245 + ((i * 31 + int(time.time() * 18)) % 80)
+                sy = 12 + (i * 13) % 55
+                c.create_line(sx-4, sy, sx+4, sy, fill=accent, width=1)
+                c.create_line(sx, sy-4, sx, sy+4, fill=accent, width=1)
+        elif glitch > 0.05:
             for _ in range(2 + int(glitch * 5)):
                 yy = random.randint(8, 72)
                 hh = random.randint(1, max(2, int(3 + glitch * 5)))
