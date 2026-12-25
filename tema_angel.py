@@ -17,6 +17,23 @@ class TemaAngel:
         self._blink_phase = 0.0
         self._glint_phase = random.random() * math.tau
         self._orbit_phase = random.random() * math.tau
+        self._flare_start = -99.0
+        self._next_flare = None
+
+    def despertar(self, ahora):
+        """Activa el evento visual exclusivo ANGEL: Resplandor."""
+        self._flare_start = ahora
+        self._next_flare = ahora + random.uniform(28.0, 42.0)
+
+    def _flare_power(self, ahora):
+        if self._next_flare is None:
+            self._next_flare = ahora + random.uniform(16.0, 25.0)
+        if ahora >= self._next_flare:
+            self.despertar(ahora)
+        elapsed = ahora - self._flare_start
+        if not 0 <= elapsed <= 5.2:
+            return 0.0
+        return max(0.0, min(1.0, elapsed / .65, (5.2 - elapsed) / .9))
 
     def _prepare_background(self, size):
         if self._size == size:
@@ -68,16 +85,34 @@ class TemaAngel:
         cx, cy = w // 2, int(h * .48)
         r = min(w * .255, h * .325)
         pulse = .5 + .5 * math.sin(ahora * 1.25)
+        flare = self._flare_power(ahora)
         breathe = 1.0 + .012 * math.sin(ahora * 1.7)
         open_factor = max(.035, min(1.0, float(abre)))
         eye_w = r * 1.52 * breathe
         eye_h = r * .70 * open_factor
 
         # Halo animado: dos órbitas finas y cuatro pequeñas estrellas.
-        halo_alpha = int(105 + 45 * pulse)
+        halo_alpha = int(105 + 45 * pulse + 75 * flare)
         halo_col = (min(255, 167 + int(28*pulse)), min(255, 139 + int(28*pulse)), 205)
         pygame.draw.ellipse(screen, (89, 70, 119), (cx-eye_w*1.22, cy-eye_h*1.72, eye_w*2.44, eye_h*3.44), 2)
         pygame.draw.ellipse(screen, halo_col, (cx-eye_w*1.14, cy-eye_h*1.52, eye_w*2.28, eye_h*3.04), 1)
+        if flare > 0:
+            # Evento propio: corona de luz que se abre y se desvanece alrededor del ojo.
+            radius_x = eye_w * (1.20 + .34 * (1.0 - flare))
+            radius_y = eye_h * (1.58 + .42 * (1.0 - flare))
+            flare_color = (int(177 + 65*flare), int(143 + 65*flare), int(207 + 38*flare))
+            pygame.draw.ellipse(
+                screen, flare_color,
+                (cx-radius_x, cy-radius_y, radius_x*2, radius_y*2),
+                max(1, int(1 + 3*flare))
+            )
+            for ray in range(12):
+                angle = ray * math.tau / 12 + ahora * .18
+                inner = eye_w * 1.28
+                outer = inner + eye_w * (.10 + .20*flare)
+                p1 = (int(cx + math.cos(angle)*inner), int(cy + math.sin(angle)*inner*.70))
+                p2 = (int(cx + math.cos(angle)*outer), int(cy + math.sin(angle)*outer*.70))
+                pygame.draw.line(screen, (235, 205, 160), p1, p2, 1)
         for i in range(4):
             a = ahora*.24 + i*math.tau/4
             sx = int(cx + math.cos(a)*eye_w*1.27)
@@ -173,5 +208,6 @@ class TemaAngel:
             pygame.draw.ellipse(screen, (194, 157, 105), (cx-eye_w*1.20, cy-eye_h*1.62, eye_w*2.40, eye_h*3.24), music_r)
 
         # Etiqueta pequeña con identidad de tema.
-        label = self._font.render("✧  A N G E L  ✧", True, (235, 207, 157))
+        label_text = "✧  RESPLANDOR  ✧" if flare > .08 else "✧  A N G E L  ✧"
+        label = self._font.render(label_text, True, (235, 207, 157))
         screen.blit(label, label.get_rect(center=(cx, h-24)))
