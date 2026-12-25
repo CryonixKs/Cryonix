@@ -60,6 +60,8 @@ class SettingsMenu:
                         self.behaviors.enabled_events[event_id] = new_value
                     elif key == "camera_enabled":
                         return ("camera", new_value)
+                    elif key == "spotify_enabled":
+                        return ("spotify", new_value)
                 elif kind == "level":
                     new_value = max(0, min(4, int(self.settings.get(key, 1)) + value))
                     self.settings.set(key, new_value)
@@ -128,6 +130,11 @@ class SettingsMenu:
         self._button(surface, (left+230, y, 50, 29), ("BAJA", "MEDIA", "ALTA")[visual],
                      ("none", "", 0), True)
         self._button(surface, (left+286, y, 34, 29), "+", ("visual", "visual_glitch_level", 1))
+        y += 48
+        self._text(surface, "Integración Spotify", (left, y+5))
+        enabled = bool(self.settings.get("spotify_enabled", True))
+        self._button(surface, (left+250, y, 90, 29), "ACTIVA" if enabled else "OFF",
+                     ("toggle", "spotify_enabled", 0), enabled, (30, 220, 190))
 
         y = y0+34
         for event_id, label in EVENT_LABELS:
