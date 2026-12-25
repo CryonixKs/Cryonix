@@ -14,12 +14,24 @@ class WindowModes:
         if sys.platform == "win32":
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
             self._configure_api()
-            self._window_handle()
-            if self.hwnd:
-                # Ctrl+Alt+F9 permite recuperar el control aunque la ventana sea click-through.
-                self._hotkey_registered = bool(self._user32.RegisterHotKey(
-                    self.hwnd, 0xC709, 0x0002 | 0x0001, 0x78
-                ))
+            self.refresh_window_handle()
+
+    def refresh_window_handle(self):
+        """Actualiza HWND después de pygame.display.set_mode(), que puede recrear la ventana."""
+        if sys.platform != "win32":
+            return False
+        old = self.hwnd
+        if self._hotkey_registered and old:
+            self._user32.UnregisterHotKey(old, 0xC709)
+            self._hotkey_registered = False
+        self.hwnd = None
+        self._window_handle()
+        if self.hwnd:
+            # Ctrl+Alt+F9 permite recuperar el control aunque la ventana sea click-through.
+            self._hotkey_registered = bool(self._user32.RegisterHotKey(
+                self.hwnd, 0xC709, 0x0002 | 0x0001, 0x78
+            ))
+        return bool(self.hwnd)
 
     def _configure_api(self):
         u, w = self._user32, ctypes.wintypes
@@ -101,7 +113,11 @@ class WindowModes:
         if sys.platform != "win32":
             return True
         hwnd = self._window_handle()
-        return bool(hwnd and self._user32.GetForegroundWindow().value == hwnd.value)
+        foreground = self._user32.GetForegroundWindow()
+        # ctypes puede entregar HWND como int o como c_void_p según la versión.
+        hwnd_value = getattr(hwnd, "value", hwnd)
+        foreground_value = getattr(foreground, "value", foreground)
+        return bool(hwnd_value and foreground_value == hwnd_value)
 
     def close(self):
         if sys.platform == "win32":
