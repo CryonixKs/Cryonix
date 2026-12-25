@@ -16,6 +16,7 @@ from testing.hostile_takeover import HostileTakeover
 from testing.test_settings_menu import TestSettingsMenu
 from testing.window_modes import WindowModes
 from testing.notification_overlay import NotificationOverlay
+from spotify.spotify_monitor import SpotifyMonitor
 
 R = random.uniform
 TAU = math.tau
@@ -597,6 +598,8 @@ def main():
     # Sistemas externos: el ojo sigue siendo el motor visual principal.
     test_data = Path.home() / ".cryonix_test"
     ajustes = SettingsManager(test_data / "settings.json")
+    spotify = SpotifyMonitor(enabled=ajustes.get("spotify_enabled", True))
+    music_font = pygame.font.SysFont("consolas,monospace", 12, bold=True)
     compact = bool(ajustes.get("compact_mode", False))
     window_modes = WindowModes()
     notification_overlay = NotificationOverlay()
@@ -652,6 +655,7 @@ def main():
                 aviso_travesura = "CLICK-THROUGH ACTIVADO" if activo else "CLICK-THROUGH DESACTIVADO"
                 aviso_hasta = time.time() + 2.5
         ahora = time.time()
+        spotify_state = spotify.snapshot()
         dt, antes = min(.1, ahora - antes), ahora
         tiempo_comportamiento = time.monotonic()
         personalidad.update(dt, idle=quieto > 0.7)
@@ -899,7 +903,7 @@ def main():
         roto = abre < .15
         ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
         gx, gy = glitches.pupil_offset(tiempo_comportamiento)
-        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, pupila, quieto, ahora % 1000, dt)
+        # Pulso visual suave mientras Spotify reproduce. No modifica el audio ni el volumen.\n        pulso_musical = (0.045 * (0.5 + 0.5 * math.sin(ahora * math.tau * 2.0))) if spotify_state["playing"] else 0.0\n        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
@@ -913,6 +917,18 @@ def main():
             ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
         if ver: vista_previa(pantalla, cam, ui)
+
+        if spotify_state["playing"]:
+            track = f"♫ SPOTIFY  //  {spotify_state['title']} — {spotify_state['artist']}"
+            max_width = max(100, W - 24)
+            while music_font.size(track)[0] > max_width and len(track) > 12:
+                track = track[:-5] + "…"
+            music_label = music_font.render(track, True, (190, 245, 255))
+            music_bg = pygame.Surface((music_label.get_width()+18, 25), pygame.SRCALPHA)
+            pygame.draw.rect(music_bg, (9, 5, 28, 205), music_bg.get_rect(), border_radius=7)
+            pygame.draw.rect(music_bg, (0, 220, 235, 170), music_bg.get_rect(), 1, border_radius=7)
+            pantalla.blit(music_bg, (10, 38))
+            pantalla.blit(music_label, (19, 44))
 
         if ahora < aviso_hasta: msg = aviso_travesura
         elif preguntar: msg = "¿Permitir usar tu cámara?  S = sí   N = no (sigo el cursor)"
