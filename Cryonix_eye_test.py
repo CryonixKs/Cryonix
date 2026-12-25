@@ -1320,6 +1320,9 @@ def main():
         # El texto permanece visible mientras Edge TTS genera/reproduce el audio.
         if voz.is_busy and texto_actual:
             dialogos.hasta = max(dialogos.hasta, ahora + 0.20)
+        if voz.is_busy and notification_overlay.visible and notification_overlay.current_text:
+            # La burbuja no desaparece antes de que termine su lectura.
+            notification_overlay.show(notification_overlay.current_text, 1.0)
         elif not texto_actual or ahora >= dialogos.hasta:
             ultimo_hablado = ""
         notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
