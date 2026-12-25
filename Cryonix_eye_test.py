@@ -12,6 +12,7 @@ from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
+from reactions.dialogue_dictionary import DialogueDictionary
 from reactions.language_glitch import LanguageGlitch
 from reactions.story_teller import StoryTeller
 from voice.voice_engine import VoiceEngine
@@ -79,7 +80,9 @@ def crear_dialogos():
 
 class Dialogos:
     def __init__(self):
-        self.frases = crear_dialogos()
+        self.frases = crear_dialogos()  # compatibilidad con módulos antiguos
+        self.dictionary = DialogueDictionary()
+        self.memory = None
         self.language_glitch = LanguageGlitch(chance=0.10)
         self._idioma_procesado = None
         self.ultima = ""
@@ -111,8 +114,8 @@ class Dialogos:
         if busy:
             return
         if ahora >= self.siguiente:
-            opciones = [x for x in self.frases if x != self.ultima]
-            self.ultima = random.choice(opciones)
+            self.dictionary.memory = self.memory
+            self.ultima = self.dictionary.generate()
             self._idioma_procesado = None
             self.hasta = ahora + random.uniform(4.0, 6.5)
             self.siguiente = ahora + random.uniform(9.0, 16.0)
@@ -738,6 +741,8 @@ def main():
     if ajustes.get("compact_clickthrough", False) and compact:
         window_modes.set_clickthrough(True)
     memoria = MemoryManager(test_data / "memory.json")
+    dialogos.memory = memoria
+    dialogos.dictionary.memory = memoria
     hostile = HostileTakeover(test_data / "hostile_state.json")
     hacker = HackerMode()
     ambient = AmbientBehavior()
