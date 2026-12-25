@@ -87,6 +87,20 @@ class WindowModes:
             self._user32.SetWindowPos(hwnd, ctypes.wintypes.HWND(-1 if self.pinned else -2),
                                       0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040)
 
+
+    def set_notification_topmost(self, enabled):
+        """Eleva temporalmente la ventana para que la burbuja se vea sobre otras apps."""
+        if sys.platform != "win32":
+            return False
+        hwnd = self._window_handle()
+        if not hwnd:
+            return False
+        # No modifica self.pinned: el estado temporal no altera la preferencia del usuario.
+        insert_after = ctypes.wintypes.HWND(-1 if (enabled or self.pinned) else -2)
+        return bool(self._user32.SetWindowPos(
+            hwnd, insert_after, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040
+        ))
+
     def set_clickthrough(self, enabled):
         if sys.platform != "win32":
             self.clickthrough = False
