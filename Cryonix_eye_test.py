@@ -7,6 +7,7 @@ from pathlib import Path
 import pygame
 
 from tema_vigilia import TemaVigilia
+from tema_angel import TemaAngel
 from behavior.behavior_manager import BehaviorManager
 from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
@@ -773,7 +774,9 @@ def main():
         cam.encender()
     caos = Caos(*tam)
     vigilia = TemaVigilia()
-    tema_activo = ajustes.get("eye_theme", "vigilia") == "vigilia"  # T cambia de tema, X animación
+    angel = TemaAngel()
+    tema_nombre = ajustes.get("eye_theme", "vigilia")
+    tema_activo = tema_nombre != "original"
     antes = time.time()
     ultimo_msg, desde = '', 0
     mx = my = 0.0
@@ -1042,9 +1045,11 @@ def main():
                         cam.encender()
                         ajustes.set("camera_enabled", True)
                 elif ev.key == pygame.K_t:
-                    tema_activo = not tema_activo
-                    ajustes.set("eye_theme", "vigilia" if tema_activo else "original")
-                    aviso_travesura = "TEMA // VIGILIA" if tema_activo else "TEMA // ORIGINAL"
+                    orden_temas = ("original", "vigilia", "angel")
+                    tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "original"
+                    tema_activo = tema_nombre != "original"
+                    ajustes.set("eye_theme", tema_nombre)
+                    aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
                 elif ev.key == pygame.K_x and tema_activo:
                     vigilia.despertar(ahora)
@@ -1188,7 +1193,10 @@ def main():
         # La pupila y el halo responden al pico REAL de la sesión de Spotify.
         nivel_spotify = spotify_state.get("audio_level", 0.0) if spotify_state["playing"] else 0.0
         pulso_musical = 0.16 * min(1.0, nivel_spotify * 2.8)
-        if tema_activo:
+        if tema_nombre == "angel":
+            ojo.trozos.clear()
+            angel.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
+        elif tema_nombre == "vigilia":
             ojo.trozos.clear()
             vigilia.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
         else:
@@ -1199,8 +1207,9 @@ def main():
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
         rafaga = ahora < fin_glitch
         base, pico = ((.02,.3), (.04,.6), (.2,1.0))[nivel]
-        if tema_activo:
-            # En VIGILIA el glitch es sutil para no perder el realismo (R sigue rompiendo el ojo).
+        if tema_nombre == "angel":
+            caos.prox_rotura = ahora + 10
+        elif tema_nombre == "vigilia":
             caos.prox_rotura = ahora + 10
             caos.rotura(pantalla, ahora)
             if rafaga:
@@ -1209,7 +1218,7 @@ def main():
             caos.rotura(pantalla, ahora)
             glitch(pantalla, pico if rafaga else base)
             caos.lag(pantalla, ahora)
-        if glitches.event_id == "iris_escape" and not tema_activo:
+        if glitches.event_id == "iris_escape" and tema_nombre == "original":
             progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
             ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
@@ -1238,6 +1247,8 @@ def main():
             pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         # Las burbujas automáticas funcionan tanto en modo normal como compacto.
         # Si Cryonix pierde el foco (otra ventana lo cubre o se minimiza), avisa fuera de su ventana.
+        dialogos.tema_angel = tema_nombre == "angel"
+        notification_overlay.set_theme(tema_nombre)
         prueba_manual_activa = ahora < notificacion_forzada_hasta
         if prueba_manual_activa:
             fuera_de_foco_anterior = False
