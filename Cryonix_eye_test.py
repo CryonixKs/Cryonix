@@ -923,10 +923,13 @@ def main():
         txt = ui.render(msg, True, (217,194,255), (11,5,18))
         if not compact and (preguntar or ahora - desde < 3):
             pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
-        if ajustes.get("dialogues_enabled", True):
+        # Las notificaciones manuales tienen prioridad y nunca las oculta la lógica automática.
+        prueba_manual_activa = ahora < notificacion_forzada_hasta
+        if prueba_manual_activa:
+            fuera_de_foco_anterior = False
+        elif ajustes.get("dialogues_enabled", True):
             if compact:
-                # La notificación vive en una ventana Tk separada del ojo:
-                # funciona aunque otra app lo cubra o Cryonix esté minimizado.
+                # Ventana independiente: aparece cuando otra app cubre o minimiza Cryonix.
                 fuera_de_foco = not window_modes.is_focused()
                 if fuera_de_foco and not fuera_de_foco_anterior:
                     notificacion_siguiente = ahora + 2.5
@@ -939,17 +942,13 @@ def main():
                 fuera_de_foco_anterior = fuera_de_foco
             else:
                 fuera_de_foco_anterior = False
-                # No ocultar una burbuja lanzada manualmente desde TEST LAB.
-                if ahora >= notificacion_forzada_hasta:
-                    notification_overlay.hide()
+                notification_overlay.hide()
                 dialogos.actualizar(ahora)
                 dialogos.dibujar(pantalla, ahora)
         else:
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
-            # La prueba manual debe funcionar incluso si los diálogos automáticos están desactivados.
-            if ahora >= notificacion_forzada_hasta:
-                notification_overlay.hide()
+            notification_overlay.hide()
         menu.draw(pantalla)
         if ahora < hostile_prank_until:
             # Cursor falso: la broma es visual; el puntero real nunca se mueve.
