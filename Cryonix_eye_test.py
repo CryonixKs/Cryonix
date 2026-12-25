@@ -715,12 +715,12 @@ def main():
     ui = pygame.font.SysFont("consolas,monospace", 18)
     dialogos = Dialogos()
     historias = StoryTeller()
-    voz = VoiceEngine(enabled=ajustes.get("voice_enabled", False))
-    ultimo_hablado = ""
 
     # Sistemas externos: el ojo sigue siendo el motor visual principal.
     test_data = Path.home() / ".cryonix_test"
     ajustes = SettingsManager(test_data / "settings.json")
+    voz = VoiceEngine(enabled=ajustes.get("voice_enabled", False))
+    ultimo_hablado = ""
     spotify = SpotifyMonitor(enabled=ajustes.get("spotify_enabled", True))
     music_font = pygame.font.SysFont("consolas,monospace", 12, bold=True)
     compact = bool(ajustes.get("compact_mode", False))
@@ -1308,7 +1308,7 @@ def main():
             if ajustes.get("voice_enabled", False):
                 voz.speak(texto_actual)
             ultimo_hablado = texto_actual
-        elif not texto_actual:
+        elif not texto_actual or ahora >= dialogos.hasta:
             ultimo_hablado = ""
         notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
         pygame.display.flip()
