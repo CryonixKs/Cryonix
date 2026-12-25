@@ -108,6 +108,15 @@ class ThemeDialogues:
                 "Mi expresión llegó antes que el instante. Qué curioso.",
                 "Por un momento, dos segundos brillaron al mismo tiempo.",
             ),
+            "expression_desync": (
+                "Mi expresión se desincronizó. Aun así, quedó elegante.",
+                "Mi rostro digital acaba de contar un secreto antes de tiempo.",
+            ),
+            "app_prank": (
+                "Esa ventana estaba demasiado tranquila. Le di algo que hacer.",
+                "Pequeño cambio de escenario. No preguntes por qué.",
+                "Creo que acabo de causar una anomalía de escritorio.",
+            ),
         },
     }
 
