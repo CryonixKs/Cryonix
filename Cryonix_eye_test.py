@@ -805,6 +805,25 @@ def main():
                     pygame.display.toggle_fullscreen()
                     ojo = Escena(*pygame.display.get_surface().get_size())
             if ev.type == pygame.MOUSEBUTTONDOWN:
+                if ev.button == 1 and compact and not window_modes.clickthrough:
+                    # Asa discreta superior: arrastrar la mascota sin cubrir el ojo.
+                    Wm = pygame.display.get_surface().get_width()
+                    asa = pygame.Rect(Wm//2-34, 2, 68, 18)
+                    if asa.collidepoint(ev.pos):
+                        window_modes.begin_drag()
+                        continue
+                    if preguntar:
+                        aceptar = pygame.Rect(12, pygame.display.get_surface().get_height()-34, 28, 24)
+                        rechazar = pygame.Rect(46, pygame.display.get_surface().get_height()-34, 28, 24)
+                        if aceptar.collidepoint(ev.pos):
+                            preguntar = False
+                            cam.encender()
+                            ajustes.set("camera_enabled", True)
+                            continue
+                        if rechazar.collidepoint(ev.pos):
+                            preguntar = False
+                            ajustes.set("camera_enabled", False)
+                            continue
                 if ev.button == 1 and not compact and not window_modes.clickthrough and ev.pos[1] < 34:
                     controles, zona_titulo = dibujar_marco_hitboxes(pygame.display.get_surface())
                     if controles["close"].collidepoint(ev.pos):
@@ -891,7 +910,8 @@ def main():
         else: msg = "Sigo tu cursor  (C enciende la cámara)"
         if msg != ultimo_msg: ultimo_msg, desde = msg, ahora
         txt = ui.render(msg, True, (217,194,255), (11,5,18))
-        if preguntar or ahora - desde < 3: pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
+        if not compact and (preguntar or ahora - desde < 3):
+            pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         if ajustes.get("dialogues_enabled", True):
             dialogos.actualizar(ahora)
             if compact and not window_modes.is_focused():
@@ -916,7 +936,24 @@ def main():
             pantalla.blit(angry_text, (18, 18))
             line = ui.render("AH, ¿YA VOLVISTE?", True, (255, 175, 185))
             pantalla.blit(line, line.get_rect(midbottom=(W/2, H-42)))
-        if not compact:
+        if compact:
+            # Asa de arrastre: discreta, sin barra de título ni controles.
+            asa = pygame.Rect(W//2-34, 2, 68, 18)
+            pygame.draw.rect(pantalla, (12, 7, 29, 185), asa, border_radius=8)
+            for dx in (-9, 0, 9):
+                pygame.draw.circle(pantalla, (185, 135, 255), (W//2+dx, 11), 2)
+            if preguntar:
+                # Consentimiento sin texto: ✓ permite; × rechaza. S/N siguen funcionando.
+                yb = H-22
+                pygame.draw.circle(pantalla, (18, 10, 35), (25, yb), 12)
+                pygame.draw.circle(pantalla, (95, 235, 185), (25, yb), 10, 2)
+                pygame.draw.line(pantalla, (130, 255, 205), (20, yb), (24, yb+4), 2)
+                pygame.draw.line(pantalla, (24, yb+4), (31, yb-5), (2, 2))
+                pygame.draw.circle(pantalla, (18, 10, 35), (59, yb), 12)
+                pygame.draw.circle(pantalla, (255, 100, 155), (59, yb), 10, 2)
+                pygame.draw.line(pantalla, (255, 130, 175), (55, yb-4), (63, yb+4), 2)
+                pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
+        else:
             dibujar_marco_cryonix(pantalla, ahora)
         pygame.display.flip()
         reloj.tick(30)
