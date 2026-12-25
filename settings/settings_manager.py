@@ -1,7 +1,4 @@
-"""Configuración local de Cryonix.
-
-La configuración vive en la carpeta del usuario, no dentro del repositorio.
-"""
+"""Configuración local de Cryonix."""
 from __future__ import annotations
 
 import json
@@ -14,6 +11,12 @@ DEFAULTS: dict[str, Any] = {
     "glitch_frequency": 1.0,
     "dialogues_enabled": True,
     "camera_enabled": False,
+    "visual_glitch_level": 1,
+    "event_frame_skip": True,
+    "event_iris_escape": True,
+    "event_expression_desync": True,
+    "event_temporal_desync": True,
+    "event_stare": True,
 }
 
 
@@ -31,19 +34,18 @@ class SettingsManager:
                     self.data.update({k: v for k, v in loaded.items() if k in DEFAULTS})
         except (OSError, json.JSONDecodeError):
             pass
-        try:
-            level = int(self.data["mischief_level"])
-        except (TypeError, ValueError):
-            level = DEFAULTS["mischief_level"]
-        try:
-            frequency = float(self.data["glitch_frequency"])
-        except (TypeError, ValueError):
-            frequency = DEFAULTS["glitch_frequency"]
-        self.data["mischief_level"] = max(0, min(4, level))
-        self.data["glitch_frequency"] = max(0.1, min(3.0, frequency))
-        for key in ("unexpected_behaviors", "dialogues_enabled", "camera_enabled"):
-            if not isinstance(self.data.get(key), bool):
+        for key, maximum in (("mischief_level", 4), ("visual_glitch_level", 2)):
+            try:
+                self.data[key] = max(0, min(maximum, int(self.data[key])))
+            except (TypeError, ValueError):
                 self.data[key] = DEFAULTS[key]
+        try:
+            self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
+        except (TypeError, ValueError):
+            self.data["glitch_frequency"] = DEFAULTS["glitch_frequency"]
+        for key, default in DEFAULTS.items():
+            if isinstance(default, bool) and not isinstance(self.data.get(key), bool):
+                self.data[key] = default
         return dict(self.data)
 
     def save(self) -> None:
@@ -58,11 +60,13 @@ class SettingsManager:
     def set(self, key: str, value: Any) -> None:
         if key not in DEFAULTS:
             raise KeyError(key)
-        self.data[key] = value
         if key == "mischief_level":
-            self.data[key] = max(0, min(4, int(value)))
+            value = max(0, min(4, int(value)))
+        elif key == "visual_glitch_level":
+            value = max(0, min(2, int(value)))
         elif key == "glitch_frequency":
-            self.data[key] = max(0.1, min(3.0, float(value)))
-        elif key in ("unexpected_behaviors", "dialogues_enabled", "camera_enabled"):
-            self.data[key] = bool(value)
+            value = max(0.1, min(3.0, float(value)))
+        elif isinstance(DEFAULTS[key], bool):
+            value = bool(value)
+        self.data[key] = value
         self.save()
