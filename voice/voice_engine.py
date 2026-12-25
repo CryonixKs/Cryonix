@@ -33,6 +33,8 @@ class VoiceEngine:
         self._queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
+        self._speaking = threading.Event()
+        self._queue_lock = threading.Lock()
         self.available = False
         self.error = ""
         if self.enabled:
@@ -52,20 +54,24 @@ class VoiceEngine:
         text = " ".join(str(text).split()).strip()
         if not self.enabled or not text or not self.available:
             return
-        # No acumula frases viejas: Cryonix prioriza el mensaje más reciente.
-        while True:
-            try:
-                self._queue.get_nowait()
-            except queue.Empty:
-                break
-        self._queue.put(("speak", text))
+        # Conserva todos los mensajes y los reproduce en orden, sin cortar el actual.
+        with self._queue_lock:
+            self._speaking.set()
+            self._queue.put(("speak", text))
+
+    @property
+    def is_busy(self) -> bool:
+        """True mientras genera audio, habla o tiene mensajes pendientes."""
+        return self._speaking.is_set() or not self._queue.empty()
 
     def stop(self) -> None:
-        while True:
-            try:
-                self._queue.get_nowait()
-            except queue.Empty:
-                break
+        with self._queue_lock:
+            while True:
+                try:
+                    self._queue.get_nowait()
+                except queue.Empty:
+                    break
+            self._speaking.clear()
         if self._thread and self._thread.is_alive():
             self._queue.put(("stop", None))
 
@@ -160,31 +166,15 @@ class VoiceEngine:
                             break
                         sound = pygame.mixer.Sound(str(audio_file))
                         channel.play(sound)
+                        # No se consumen mensajes nuevos mientras suena el actual.
                         while channel.get_busy():
-                            try:
-                                next_command, next_payload = self._queue.get(timeout=0.04)
-                            except queue.Empty:
-                                continue
-                            if next_command == "quit":
-                                channel.stop()
-                                running = False
-                                interrupted = True
-                                break
-                            if next_command == "stop":
-                                channel.stop()
-                                interrupted = True
-                                break
-                            if next_command == "speak":
-                                channel.stop()
-                                # La frase nueva toma prioridad inmediata.
-                                self._queue.put((next_command, next_payload))
-                                interrupted = True
-                                break
-                        if interrupted:
-                            break
+                            time.sleep(0.04)
             except Exception as exc:
                 self.error = str(exc)
-                # La voz permanece disponible para reintentar el siguiente mensaje.
                 time.sleep(0.15)
+            finally:
+                with self._queue_lock:
+                    if self._queue.empty():
+                        self._speaking.clear()
 
         self.available = False
