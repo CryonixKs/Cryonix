@@ -48,7 +48,9 @@ class SettingsMenu:
         for rect, action in reversed(self.buttons):
             if rect.collidepoint(event.pos):
                 kind, key, value = action
-                if kind == "toggle":
+                if kind == "close":
+                    self.open = False
+                elif kind == "toggle":
                     new_value = not bool(self.settings.get(key, False))
                     self.settings.set(key, new_value)
                     if key == "unexpected_behaviors":
