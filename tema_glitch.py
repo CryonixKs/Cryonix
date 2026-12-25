@@ -57,6 +57,8 @@ class TemaGlitch:
             self.despertar(ahora)
             self.proxima = ahora + random.uniform(28, 42)
         roto = 0 <= ahora - self.inicio <= 4
+        s_anim = ahora - self.inicio
+        self.animation_power = max(0.0, min(1.0, s_anim / 0.25, (4.0 - s_anim) / 0.5)) if roto else 0.0
 
         pantalla.blit(self.fondo, (0, 0))
         for col, x in enumerate(range(6, W, paso*3)):
