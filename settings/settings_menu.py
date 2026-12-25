@@ -66,6 +66,8 @@ class SettingsMenu:
                     new_value = max(0, min(4, int(self.settings.get(key, 1)) + value))
                     self.settings.set(key, new_value)
                     self.behaviors.set_level(new_value)
+                    if new_value == 4:
+                        return ("level4_warning",)
                 elif kind == "frequency":
                     new_value = max(0.1, min(3.0, round(float(self.settings.get(key, 1.0)) + value, 1)))
                     self.settings.set(key, new_value)
