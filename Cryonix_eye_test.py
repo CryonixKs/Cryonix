@@ -923,28 +923,26 @@ def main():
         txt = ui.render(msg, True, (217,194,255), (11,5,18))
         if not compact and (preguntar or ahora - desde < 3):
             pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
-        # Las notificaciones manuales tienen prioridad y nunca las oculta la lógica automática.
+        # Las burbujas automáticas funcionan tanto en modo normal como compacto.
+        # Si Cryonix pierde el foco (otra ventana lo cubre o se minimiza), avisa fuera de su ventana.
         prueba_manual_activa = ahora < notificacion_forzada_hasta
         if prueba_manual_activa:
             fuera_de_foco_anterior = False
         elif ajustes.get("dialogues_enabled", True):
-            if compact:
-                # Ventana independiente: aparece cuando otra app cubre o minimiza Cryonix.
-                fuera_de_foco = not window_modes.is_focused()
-                if fuera_de_foco and not fuera_de_foco_anterior:
+            fuera_de_foco = not window_modes.is_focused()
+            if fuera_de_foco:
+                if not fuera_de_foco_anterior:
                     notificacion_siguiente = ahora + 2.5
-                if fuera_de_foco and ahora >= notificacion_siguiente:
+                if ahora >= notificacion_siguiente:
                     mensaje = random.choice(dialogos.frases)
                     notification_overlay.show(mensaje, 5.5)
                     notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
-                elif not fuera_de_foco:
-                    notification_overlay.hide()
-                fuera_de_foco_anterior = fuera_de_foco
             else:
-                fuera_de_foco_anterior = False
                 notification_overlay.hide()
-                dialogos.actualizar(ahora)
-                dialogos.dibujar(pantalla, ahora)
+                if not compact:
+                    dialogos.actualizar(ahora)
+                    dialogos.dibujar(pantalla, ahora)
+            fuera_de_foco_anterior = fuera_de_foco
         else:
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
@@ -984,7 +982,7 @@ def main():
                 pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
         else:
             dibujar_marco_cryonix(pantalla, ahora)
-        notification_overlay.update(focused=(not compact or window_modes.is_focused()) and ahora >= notificacion_forzada_hasta)
+        notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
         pygame.display.flip()
         reloj.tick(30)
 
