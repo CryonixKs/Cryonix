@@ -766,7 +766,8 @@ def main():
     if not preguntar:
         cam.encender()
     caos = Caos(*tam)
-    vigilia, tema_activo = TemaVigilia(), True     # T cambia de tema, X animación
+    vigilia = TemaVigilia()
+    tema_activo = ajustes.get("eye_theme", "vigilia") == "vigilia"  # T cambia de tema, X animación
     antes = time.time()
     ultimo_msg, desde = '', 0
     mx = my = 0.0
@@ -860,7 +861,11 @@ def main():
                 continue
             if menu.open:
                 action = menu.handle_event(ev)
-                if action and action[0] == "camera":
+                if action and action[0] == "theme":
+                    tema_activo = action[1] == "vigilia"
+                    aviso_travesura = "TEMA // VIGILIA" if tema_activo else "TEMA // ORIGINAL"
+                    aviso_hasta = ahora + 2.5
+                elif action and action[0] == "camera":
                     preguntar = False
                     if action[1]:
                         cam.encender()
@@ -1032,6 +1037,7 @@ def main():
                         ajustes.set("camera_enabled", True)
                 elif ev.key == pygame.K_t:
                     tema_activo = not tema_activo
+                    ajustes.set("eye_theme", "vigilia" if tema_activo else "original")
                     aviso_travesura = "TEMA // VIGILIA" if tema_activo else "TEMA // ORIGINAL"
                     aviso_hasta = ahora + 2.5
                 elif ev.key == pygame.K_x and tema_activo:
