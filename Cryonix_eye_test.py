@@ -140,6 +140,27 @@ class Dialogos:
         panel.blit(linea, (13, 29))
         pantalla.blit(panel, (x, y))
 
+
+def dibujar_visualizer_spotify(pantalla, ojo, nivel):
+    """Halo de amplitud: las barras responden al pico real de la sesión Spotify."""
+    nivel = max(0.0, min(1.0, float(nivel)))
+    if nivel < 0.008:
+        return
+    cx, cy = ojo.c
+    base = ojo.r * 1.13
+    fuerza = min(1.0, nivel * 2.8)
+    cantidad = 48
+    for i in range(cantidad):
+        angulo = (i / cantidad) * math.tau
+        forma = 0.72 + 0.28 * abs(math.sin(angulo * 6.0))
+        largo = 2.0 + fuerza * (7.0 + 15.0 * forma)
+        inicio = (int(cx + math.cos(angulo) * base), int(cy + math.sin(angulo) * base))
+        fin = (int(cx + math.cos(angulo) * (base + largo)),
+               int(cy + math.sin(angulo) * (base + largo)))
+        color = (0, 225, 255) if i % 3 else (205, 75, 255)
+        pygame.draw.line(pantalla, color, inicio, fin, 2 if fuerza > 0.28 else 1)
+
+
 def limitar(n): return max(-1.0, min(1.0, n))
 def mezclar(a, b, k): return tuple(int(x + (y-x)*k) for x, y in zip(a, b))
 def polar(c, r, a): return (c[0] + math.cos(a)*r, c[1] + math.sin(a)*r)
@@ -907,9 +928,11 @@ def main():
         roto = abre < .15
         ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
         gx, gy = glitches.pupil_offset(tiempo_comportamiento)
-        # Pulso visual suave mientras Spotify reproduce. No modifica el audio ni el volumen.
-        pulso_musical = (0.045 * (0.5 + 0.5 * math.sin(ahora * math.tau * 2.0))) if spotify_state["playing"] else 0.0
+        # La pupila y el halo responden al pico REAL de la sesión de Spotify.
+        nivel_spotify = spotify_state.get("audio_level", 0.0) if spotify_state["playing"] else 0.0
+        pulso_musical = 0.16 * min(1.0, nivel_spotify * 2.8)
         ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt)
+        dibujar_visualizer_spotify(pantalla, ojo, nivel_spotify)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
