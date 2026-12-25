@@ -914,9 +914,16 @@ def main():
             pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         if ajustes.get("dialogues_enabled", True):
             dialogos.actualizar(ahora)
-            if compact and not window_modes.is_focused():
-                dialogos.dibujar_burbuja(pantalla, ahora)
-            elif not compact:
+            if compact:
+                fuera_de_foco = not window_modes.is_focused()
+                burbuja_activa = bool(dialogos.ultima and ahora < dialogos.hasta)
+                # La ventana sube temporalmente para que la notificación no quede detrás
+                # de la aplicación que estás usando. Después respeta F8/pinned.
+                window_modes.set_notification_topmost(fuera_de_foco and burbuja_activa)
+                if fuera_de_foco:
+                    dialogos.dibujar_burbuja(pantalla, ahora)
+            else:
+                window_modes.set_notification_topmost(False)
                 dialogos.dibujar(pantalla, ahora)
         else:
             dialogos.ultima = ""
