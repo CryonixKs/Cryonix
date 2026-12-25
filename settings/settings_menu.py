@@ -64,6 +64,11 @@ class SettingsMenu:
                         return ("spotify", new_value)
                     elif key == "voice_enabled":
                         return ("voice", new_value)
+                elif kind == "theme":
+                    current = self.settings.get("eye_theme", "vigilia")
+                    new_value = "original" if current == "vigilia" else "vigilia"
+                    self.settings.set("eye_theme", new_value)
+                    return ("theme", new_value)
                 elif kind == "level":
                     new_value = max(0, min(4, int(self.settings.get(key, 1)) + value))
                     self.settings.set(key, new_value)
@@ -153,6 +158,13 @@ class SettingsMenu:
         self._button(surface, (panel.right-135, y, 105, 29), "ACTIVADA" if voice_on else "DESACTIVADA",
                      ("toggle", "voice_enabled", 0), voice_on, (255, 80, 190))
         self._text(surface, "Usa voces instaladas en Windows · local", (right, y+34), (150, 130, 180), self.small)
+        y += 48
+        self._text(surface, "Tema del ojo", (right, y+7), (220, 215, 240))
+        eye_theme = self.settings.get("eye_theme", "vigilia")
+        theme_label = "VIGILIA" if eye_theme == "vigilia" else "ORIGINAL"
+        self._button(surface, (panel.right-135, y, 105, 29), theme_label,
+                     ("theme", "eye_theme", 0), True, (190, 90, 255))
+        self._text(surface, "Cambia entre estilos visuales · se guarda", (right, y+34), (150, 130, 180), self.small)
 
         pygame.draw.line(surface, (70, 45, 105), (left, panel.bottom-115), (panel.right-28, panel.bottom-115), 1)
         self._text(surface, "SISTEMAS EN DESARROLLO", (left, panel.bottom-98), (255, 70, 185))
