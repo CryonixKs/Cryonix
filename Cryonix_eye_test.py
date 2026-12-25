@@ -622,7 +622,11 @@ def main():
             if ev.type == pygame.VIDEORESIZE:
                 ojo = Escena(*pygame.display.get_surface().get_size())
             if ev.type == pygame.KEYDOWN and ev.key == pygame.K_TAB:
-                menu.toggle()
+                if compact:
+                    aviso_travesura = "F7 PARA SALIR DEL MODO COMPACTO Y ABRIR AJUSTES"
+                    aviso_hasta = ahora + 2.8
+                else:
+                    menu.toggle()
                 continue
             if menu.open:
                 action = menu.handle_event(ev)
