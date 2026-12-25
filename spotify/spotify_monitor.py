@@ -64,7 +64,7 @@ class SpotifyMonitor:
                     continue
 
                 now = time.monotonic()
-                if meter is None or now >= next_refresh:
+                if now >= next_refresh:
                     meter = None
                     try:
                         for session in AudioUtilities.GetAllSessions():
