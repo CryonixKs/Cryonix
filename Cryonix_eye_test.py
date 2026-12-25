@@ -1205,7 +1205,10 @@ def main():
             else:
                 notification_overlay.hide()
                 if not compact:
-                    dialogos.actualizar(ahora)
+                    # Una anécdota conserva su espacio completo; los diálogos normales esperan.
+                    if not (getattr(dialogos, "es_historia", False) and ahora < dialogos.hasta):
+                        dialogos.es_historia = False
+                        dialogos.actualizar(ahora)
                     historia = historias.update(ahora, busy=ahora < dialogos.hasta)
                     if historia and ajustes.get("dialogues_enabled", True):
                         dialogos.ultima = historia["text"]
