@@ -683,10 +683,12 @@ def main():
                         window_modes.set_clickthrough(False)
                         window_modes.set_pinned(False)
                         pygame.display.set_mode((1100, 700), pygame.RESIZABLE)
+                        window_modes.refresh_window_handle()
                         ajustes.set("compact_pinned", False)
                         ajustes.set("compact_clickthrough", False)
                     else:
                         pygame.display.set_mode((380, 300), pygame.RESIZABLE)
+                        window_modes.refresh_window_handle()
                         window_modes.place_compact()
                         if ajustes.get("compact_pinned", False):
                             window_modes.set_pinned(True)
