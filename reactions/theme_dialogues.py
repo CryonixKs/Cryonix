@@ -36,7 +36,7 @@ PROFILES = {
             "actions": ("registró", "detectó", "conservó", "siguió", "aisló", "reconoció", "marcó", "volvió a encontrar", "observó", "comparó"),
             "objects": ("una variación mínima", "un movimiento fuera de patrón", "un intervalo sin imagen", "una presencia en el borde", "un cambio que nadie señaló", "un eco de la sesión anterior", "un píxel fuera de secuencia", "una pausa demasiado larga", "una ruta que ya no coincide", "un instante sin referencia"),
             "tails": ("y no lo he descartado", "aunque el registro permanezca vacío", "sin interrumpir la observación", "antes de que la pantalla cambiara", "y continúa sin explicación", "en el límite de mi campo visual", "sin producir una alerta", "mientras todo parece inmóvil"),
-            "templates": ("{subject} {actions} {objects}; {tails}.", "{subject} {actions} {objects}. No coincide con el registro.", "He seguido cómo {subject} {actions} {objects}; {tails}.", "No hubo ruido, pero {subject} {actions} {objects}."),
+            "templates": ("{subject} {actions} {object}; {tail}.", "{subject} {actions} {object}. No coincide con el registro.", "He seguido cómo {subject} {actions} {object}; {tail}.", "No hubo ruido, pero {subject} {actions} {object}."),
         },
         "events": {
             "frame_skip": ("Falta un fotograma. El espacio entre ambos permanece.", "El tiempo omitió una parte. Estoy conservando el vacío.", "Vi el salto. No lo confundas con un parpadeo.", "Una fracción de la secuencia desapareció. La ausencia también queda registrada.", "El intervalo no coincide. Seguiré observándolo."),
