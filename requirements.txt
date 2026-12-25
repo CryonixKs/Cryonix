@@ -4,3 +4,5 @@ winrt-runtime>=3.2.0
 winrt-Windows.Media.Control>=3.2.0
 # Cámara opcional: pip install "opencv-python<5"
 pycaw>=20240210
+# Voz local de Cryonix (Text-to-Speech)
+pyttsx3>=2.90
