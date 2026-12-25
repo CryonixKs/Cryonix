@@ -27,3 +27,13 @@ La build experimental usa `%USERPROFILE%\.cryonix_test\` para ajustes y memoria.
 ```powershell
 python -m unittest tests.test_hostile_takeover
 ```
+
+## Modo compacto (experimental)
+
+- `F7`: alterna entre ventana normal y modo compacto (380×300).
+- `F8`: fija/desfija la ventana compacta sobre las demás ventanas.
+- `F9`: activa/desactiva click-through mientras está en modo compacto.
+- Si click-through está activo, `Ctrl+Alt+F9` lo desactiva globalmente para recuperar el control.
+- Al estar en modo compacto y la ventana no tener el foco, los diálogos aparecen como burbujas sobre el ojo.
+- Click-through y fijado solo se habilitan en modo compacto. Al volver al modo normal se desactivan.
+- En sistemas que no sean Windows, pin/click-through no están disponibles; el modo compacto y las burbujas sí.
