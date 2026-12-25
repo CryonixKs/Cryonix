@@ -17,6 +17,9 @@ DEFAULTS: dict[str, Any] = {
     "event_expression_desync": True,
     "event_temporal_desync": True,
     "event_stare": True,
+    "compact_mode": False,
+    "compact_pinned": False,
+    "compact_clickthrough": False,
 }
 
 
