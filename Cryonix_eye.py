@@ -595,8 +595,12 @@ def main():
             ox, oy = math.tanh((px - W/2)/(W*.45)), math.tanh((py - H/2)/(H*.45))
         if ahora > prox_salto:
             sx, sy, prox_salto = R(-.07,.07), R(-.07,.07), ahora + R(.4, 1.8)
-        mx += (ox + sx - mx)*.18
-        my += (oy + sy - my)*.18
+        if glitches.event_id == "stare":
+            mx += (0.0 - mx)*.18
+            my += (0.0 - my)*.18
+        else:
+            mx += (ox + sx - mx)*.18
+            my += (oy + sy - my)*.18
 
         if ahora > prox_parpadeo:
             parpadeos.append(ahora)
