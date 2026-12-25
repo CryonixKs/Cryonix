@@ -98,6 +98,7 @@ class TemaRelojero:
             self.proxima = ahora + random.uniform(30, 45)
         s = ahora - self.inicio
         activo = 0 <= s <= 6
+        self.animation_power = max(0.0, min(1.0, s / 0.65, (6.0 - s) / 1.1)) if activo else 0.0
         # avanza a golpes de segundero; al despertar retrocede rápido
         tic = math.floor(ahora) + min(1.0, (ahora % 1)*6)
         if activo:
