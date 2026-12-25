@@ -1012,17 +1012,29 @@ def main():
                     # Entra usando el tamaño de escritorio del monitor actual.
                     # Pygame resuelve (0, 0) a la resolución nativa disponible.
                     if not completa:
-                        pantalla = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+                        # Conserva la proporción del monitor, pero limita el render
+                        # interno a 1920x1080 para evitar dibujar millones de píxeles
+                        # extra en cada fotograma. SCALED lo amplía a pantalla completa.
+                        info = pygame.display.Info()
+                        monitor_w = max(1, int(info.current_w or 1920))
+                        monitor_h = max(1, int(info.current_h or 1080))
+                        factor = min(1.0, 1920 / monitor_w, 1080 / monitor_h)
+                        render_w = max(1, int(monitor_w * factor))
+                        render_h = max(1, int(monitor_h * factor))
+                        pantalla = pygame.display.set_mode(
+                            (render_w, render_h),
+                            pygame.FULLSCREEN | pygame.SCALED
+                        )
                         completa = True
                     else:
                         # Recupera el tamaño de ventana anterior según el modo activo.
                         tam_restaurado = (380, 300) if compact else (1100, 700)
                         pantalla = pygame.display.set_mode(tam_restaurado, pygame.NOFRAME)
                         completa = False
-                        window_modes.refresh_window_handle()
-                        if compact:
-                            window_modes.place_compact()
-                    # Recalcular geometría y superficies con el tamaño real obtenido.
+                    window_modes.refresh_window_handle()
+                    if compact and not completa:
+                        window_modes.place_compact()
+                    # Las coordenadas de dibujo usan el tamaño lógico de renderizado.
                     Wn, Hn = pantalla.get_size()
                     ojo = Escena(Wn, Hn)
                     caos = Caos(Wn, Hn)
