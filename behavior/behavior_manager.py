@@ -9,6 +9,7 @@ EVENTS = {
     "iris_escape": {"min_level": 1, "cooldown": 95, "duration": 0.75, "weight": 2},
     "expression_desync": {"min_level": 2, "cooldown": 75, "duration": 1.1, "weight": 2},
     "temporal_desync": {"min_level": 3, "cooldown": 120, "duration": 1.4, "weight": 1},
+    "stare": {"min_level": 4, "cooldown": 180, "duration": 2.0, "weight": 1},
 }
 
 
