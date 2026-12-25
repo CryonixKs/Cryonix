@@ -14,6 +14,7 @@ from reactions.reaction_manager import ReactionManager
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.test_settings_menu import TestSettingsMenu
+from testing.window_modes import WindowModes
 
 R = random.uniform
 TAU = math.tau
@@ -82,6 +83,35 @@ class Dialogos:
             self.ultima = random.choice(opciones)
             self.hasta = ahora + random.uniform(4.0, 6.5)
             self.siguiente = ahora + random.uniform(9.0, 16.0)
+
+    def dibujar_burbuja(self, pantalla, ahora):
+        """Burbuja pequeña para cuando la ventana no tiene el foco."""
+        if not self.ultima or ahora >= self.hasta:
+            return
+        W, H = pantalla.get_size()
+        ancho, alto = min(W-20, 340), 66
+        x, y = (W-ancho)//2, 12
+        capa = pygame.Surface((ancho, alto+10), pygame.SRCALPHA)
+        pygame.draw.rect(capa, (12, 5, 31, 232), (0, 0, ancho, alto), border_radius=12)
+        pygame.draw.rect(capa, (180, 85, 255, 235), (0, 0, ancho, alto), 2, border_radius=12)
+        pygame.draw.polygon(capa, (12, 5, 31, 232), [(ancho//2-9, alto-1), (ancho//2+9, alto-1), (ancho//2, alto+9)])
+        pygame.draw.lines(capa, (180, 85, 255, 235), False, [(ancho//2-9, alto-1), (ancho//2, alto+9), (ancho//2+9, alto-1)], 2)
+        tag = self.etiqueta.render("CRYONIX // TE ESTOY HABLANDO", True, (205, 135, 255))
+        capa.blit(tag, (12, 8))
+        font = pygame.font.SysFont("consolas,monospace", 13, bold=True)
+        palabras, lineas, actual = self.ultima.split(), [], ""
+        for palabra in palabras:
+            prueba = (actual + " " + palabra).strip()
+            if font.size(prueba)[0] > ancho-24 and actual:
+                lineas.append(actual)
+                actual = palabra
+            else:
+                actual = prueba
+        if actual:
+            lineas.append(actual)
+        for i, linea in enumerate(lineas[:2]):
+            capa.blit(font.render(linea, True, (240, 235, 255)), (12, 31+i*16))
+        pantalla.blit(capa, (x, y))
 
     def dibujar(self, pantalla, ahora):
         if not self.ultima or ahora >= self.hasta:
@@ -516,6 +546,16 @@ def main():
     # Sistemas externos: el ojo sigue siendo el motor visual principal.
     test_data = Path.home() / ".cryonix_test"
     ajustes = SettingsManager(test_data / "settings.json")
+    compact = bool(ajustes.get("compact_mode", False))
+    window_modes = WindowModes()
+    if compact:
+        pygame.display.set_mode((380, 300), pygame.RESIZABLE)
+        ojo = Escena(380, 300)
+        window_modes.place_compact()
+    if ajustes.get("compact_pinned", False) and compact:
+        window_modes.set_pinned(True)
+    if ajustes.get("compact_clickthrough", False) and compact:
+        window_modes.set_clickthrough(True)
     memoria = MemoryManager(test_data / "memory.json")
     hostile = HostileTakeover(test_data / "hostile_state.json")
     personalidad = PersonalityEngine()
@@ -549,6 +589,12 @@ def main():
     prox_salto, prox_fondo, prox_glitch, fin_glitch = ahora, ahora, ahora + 4, 0
 
     while True:
+        if window_modes.poll_global_hotkey() and compact:
+            activo = not window_modes.clickthrough
+            if window_modes.set_clickthrough(activo):
+                ajustes.set("compact_clickthrough", activo)
+                aviso_travesura = "CLICK-THROUGH ACTIVADO" if activo else "CLICK-THROUGH DESACTIVADO"
+                aviso_hasta = time.time() + 2.5
         ahora = time.time()
         dt, antes = min(.1, ahora - antes), ahora
         tiempo_comportamiento = time.monotonic()
@@ -627,6 +673,39 @@ def main():
                 nivel = int(ajustes.get("visual_glitch_level", nivel))
                 continue
             if ev.type == pygame.KEYDOWN:
+                if ev.key == pygame.K_F7:
+                    compact = not compact
+                    if not compact:
+                        window_modes.set_clickthrough(False)
+                        window_modes.set_pinned(False)
+                        pygame.display.set_mode((1100, 700), pygame.RESIZABLE)
+                        ajustes.set("compact_pinned", False)
+                        ajustes.set("compact_clickthrough", False)
+                    else:
+                        pygame.display.set_mode((380, 300), pygame.RESIZABLE)
+                        window_modes.place_compact()
+                        if ajustes.get("compact_pinned", False):
+                            window_modes.set_pinned(True)
+                    ajustes.set("compact_mode", compact)
+                    ojo = Escena(*pygame.display.get_surface().get_size())
+                    aviso_travesura = "MODO COMPACTO" if compact else "MODO NORMAL"
+                    aviso_hasta = ahora + 2.5
+                    continue
+                if ev.key == pygame.K_F8 and compact:
+                    window_modes.set_pinned(not window_modes.pinned)
+                    ajustes.set("compact_pinned", window_modes.pinned)
+                    aviso_travesura = "FIJADO SOBRE OTRAS VENTANAS" if window_modes.pinned else "FIJADO DESACTIVADO"
+                    aviso_hasta = ahora + 2.5
+                    continue
+                if ev.key == pygame.K_F9 and compact:
+                    activo = not window_modes.clickthrough
+                    if window_modes.set_clickthrough(activo):
+                        ajustes.set("compact_clickthrough", activo)
+                        aviso_travesura = "CLICK-THROUGH ACTIVADO" if activo else "CLICK-THROUGH DESACTIVADO"
+                    else:
+                        aviso_travesura = "CLICK-THROUGH NO DISPONIBLE"
+                    aviso_hasta = ahora + 2.5
+                    continue
                 if ev.key == pygame.K_ESCAPE:
                     if hostile.handle_close_attempt():
                         cam.apagar(); pygame.quit(); return
@@ -742,7 +821,10 @@ def main():
         if preguntar or ahora - desde < 3: pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         if ajustes.get("dialogues_enabled", True):
             dialogos.actualizar(ahora)
-            dialogos.dibujar(pantalla, ahora)
+            if compact and not window_modes.is_focused():
+                dialogos.dibujar_burbuja(pantalla, ahora)
+            elif not compact:
+                dialogos.dibujar(pantalla, ahora)
         else:
             dialogos.ultima = ""
         menu.draw(pantalla)
