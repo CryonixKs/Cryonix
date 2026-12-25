@@ -96,6 +96,7 @@ class TemaVigilia:
         X, Y = self.X, self.Y
         s = self._fase(ahora)
         poder = 0.0 if s is None else float(min(1.0, s / 1.2, (DURACION - s) / 1.0))
+        self.animation_power = poder
 
         # Forma del ojo: almendra afilada, asimétrica y con la punta exterior elevada
         u = np.clip(X / 1.30, -1, 1)
