@@ -1009,9 +1009,23 @@ def main():
                 elif ev.key == pygame.K_SPACE:
                     parpadeos.append(ahora)
                 elif ev.key == pygame.K_f:
-                    completa = not completa
-                    pygame.display.toggle_fullscreen()
-                    ojo = Escena(*pygame.display.get_surface().get_size())
+                    # Entra usando el tamaño de escritorio del monitor actual.
+                    # Pygame resuelve (0, 0) a la resolución nativa disponible.
+                    if not completa:
+                        pantalla = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+                        completa = True
+                    else:
+                        # Recupera el tamaño de ventana anterior según el modo activo.
+                        tam_restaurado = (380, 300) if compact else (1100, 700)
+                        pantalla = pygame.display.set_mode(tam_restaurado, pygame.NOFRAME)
+                        completa = False
+                        window_modes.refresh_window_handle()
+                        if compact:
+                            window_modes.place_compact()
+                    # Recalcular geometría y superficies con el tamaño real obtenido.
+                    Wn, Hn = pantalla.get_size()
+                    ojo = Escena(Wn, Hn)
+                    caos = Caos(Wn, Hn)
             if ev.type == pygame.MOUSEBUTTONDOWN:
                 if ev.button == 1 and compact and not window_modes.clickthrough:
                     # Asa discreta superior: arrastrar la mascota sin cubrir el ojo.
