@@ -11,6 +11,7 @@ from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from settings.settings_manager import SettingsManager
+from settings.settings_menu import SettingsMenu
 
 R = random.uniform
 TAU = math.tau
@@ -520,11 +521,18 @@ def main():
         frequency=ajustes.get("glitch_frequency", 1.0),
         enabled=ajustes.get("unexpected_behaviors", True),
         memory=memoria,
+        enabled_events={
+            event_id: ajustes.get("event_" + event_id, True)
+            for event_id in ("frame_skip", "iris_escape", "expression_desync", "temporal_desync", "stare")
+        },
     )
+    menu = SettingsMenu(ajustes, comportamientos)
+    nivel = int(ajustes.get("visual_glitch_level", 1))
     glitches = GlitchManager()
     aviso_travesura, aviso_hasta = "", 0.0
-    preguntar, completa, ver = True, False, True
-    nivel = 1          # 0 suave, 1 normal, 2 intenso
+    preguntar, completa, ver = not ajustes.get("camera_enabled", False), False, True
+    if not preguntar:
+        cam.encender()
     caos = Caos(*tam)
     antes = time.time()
     ultimo_msg, desde = '', 0
@@ -552,21 +560,45 @@ def main():
                 dialogos.siguiente = ahora + random.uniform(15, 22)
         glitches.update(tiempo_comportamiento)
         for ev in pygame.event.get():
-            if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
+            if ev.type == pygame.QUIT:
                 cam.apagar(); pygame.quit(); return
             if ev.type == pygame.VIDEORESIZE:
                 ojo = Escena(*pygame.display.get_surface().get_size())
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_TAB:
+                menu.toggle()
+                continue
+            if menu.open:
+                action = menu.handle_event(ev)
+                if action and action[0] == "camera":
+                    preguntar = False
+                    if action[1]:
+                        cam.encender()
+                    else:
+                        cam.apagar()
+                continue
             if ev.type == pygame.KEYDOWN:
+                if ev.key == pygame.K_ESCAPE:
+                    cam.apagar(); pygame.quit(); return
                 if preguntar and ev.key in (pygame.K_s, pygame.K_n):
                     preguntar = False
-                    if ev.key == pygame.K_s: cam.encender()
+                    if ev.key == pygame.K_s:
+                        cam.encender()
+                        ajustes.set("camera_enabled", True)
+                    else:
+                        ajustes.set("camera_enabled", False)
                 elif ev.key == pygame.K_c:
                     preguntar = False
-                    cam.apagar() if cam.activa else cam.encender()
+                    if cam.activa:
+                        cam.apagar()
+                        ajustes.set("camera_enabled", False)
+                    else:
+                        cam.encender()
+                        ajustes.set("camera_enabled", True)
                 elif ev.key == pygame.K_r:
                     caos.romper(ahora)
                 elif ev.key == pygame.K_g:
                     nivel = (nivel + 1) % 3
+                    ajustes.set("visual_glitch_level", nivel)
                 elif ev.key == pygame.K_m:
                     nuevo_nivel = (comportamientos.level + 1) % 5
                     comportamientos.set_level(nuevo_nivel)
@@ -654,6 +686,7 @@ def main():
         if preguntar or ahora - desde < 3: pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         dialogos.actualizar(ahora)
         dialogos.dibujar(pantalla, ahora)
+        menu.draw(pantalla)
         pygame.display.flip()
         reloj.tick(30)
 
