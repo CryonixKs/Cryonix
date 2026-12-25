@@ -891,6 +891,18 @@ def main():
                     hacker.stop()
                     aviso_travesura = "HOSTILE TAKEOVER // DETENIDO POR EL USUARIO"
                     aviso_hasta = ahora + 3.5
+                elif action and action[0] == "ambient_look_test":
+                    ambient.force_look(tiempo_comportamiento)
+                    aviso_travesura = "AMBIENT BEHAVIOR // MIRADA INDEPENDIENTE"
+                    aviso_hasta = ahora + 3.0
+                elif action and action[0] == "identity_test":
+                    dialogos.ultima = "IDENTITY CHECK // ¿CRYONIX? ¿ESE SOY YO?"
+                    dialogos.hasta = ahora + 5.0
+                    dialogos.siguiente = ahora + 8.0
+                    memoria.record_event("identity_confusion")
+                    memoria.record_dialogue(dialogos.ultima)
+                    aviso_travesura = "IDENTITY GLITCH // IDENTIDAD INESTABLE"
+                    aviso_hasta = ahora + 3.0
                 elif action and action[0] == "visual_break":
                     caos.romper(ahora)
                     aviso_travesura = "TEST LAB // ROTURA DEL OJO"
