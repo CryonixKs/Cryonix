@@ -871,8 +871,9 @@ def main():
             if menu.open:
                 action = menu.handle_event(ev)
                 if action and action[0] == "theme":
-                    tema_activo = action[1] == "vigilia"
-                    aviso_travesura = "TEMA // VIGILIA" if tema_activo else "TEMA // ORIGINAL"
+                    tema_nombre = action[1]
+                    tema_activo = tema_nombre != "original"
+                    aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
                 elif action and action[0] == "camera":
                     preguntar = False
