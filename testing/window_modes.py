@@ -76,6 +76,9 @@ class WindowModes:
         hwnd = self._window_handle()
         if not hwnd:
             return False
+        if enabled and not self._hotkey_registered:
+            # Nunca activar click-through si no existe una combinación global de recuperación.
+            return False
         GWL_EXSTYLE, WS_EX_TRANSPARENT, WS_EX_LAYERED = -20, 0x20, 0x80000
         style = self._get_style(hwnd, GWL_EXSTYLE)
         if enabled:
