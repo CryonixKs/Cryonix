@@ -586,14 +586,44 @@ def main():
                         cam.encender()
                     else:
                         cam.apagar()
+                elif action and action[0] == "trigger_event":
+                    event_id = action[1]
+                    from behavior.behavior_manager import EVENTS
+                    duration = max(1.8, float(EVENTS.get(event_id, {}).get("duration", 1.8)))
+                    comportamientos.active_event = event_id
+                    comportamientos.active_until = tiempo_comportamiento + duration
+                    comportamientos.last_event_at[event_id] = tiempo_comportamiento
+                    glitches.start(event_id, tiempo_comportamiento, duration)
+                    personalidad.react_to_glitch()
+                    if ajustes.get("dialogues_enabled", True):
+                        dialogos.ultima = reacciones.choose(event_id)
+                        dialogos.hasta = ahora + 4.8
+                    aviso_travesura = f"TEST LAB // {event_id.upper()}"
+                    aviso_hasta = ahora + 2.2
+                elif action and action[0] == "visual_break":
+                    caos.romper(ahora)
+                    aviso_travesura = "TEST LAB // ROTURA DEL OJO"
+                    aviso_hasta = ahora + 2.5
+                elif action and action[0] == "glitch_burst":
+                    fin_glitch, prox_glitch = ahora + 2.5, ahora + 3.0
+                    nivel = 2
+                    ajustes.set("visual_glitch_level", 2)
+                    aviso_travesura = "TEST LAB // RÁFAGA GLITCH"
+                    aviso_hasta = ahora + 2.5
                 elif action and action[0] == "arm_hostile":
                     hostile.arm()
-                    aviso_travesura = "HOSTILE TAKEOVER ARMADO // INTENTA CERRARME"
+                    hostile.handle_close_attempt()  # Simula el primer intento, sin cerrar la aplicación.
+                    hostile_prank_until = ahora + 1.2
+                    aviso_travesura = "HOSTILE TAKEOVER // PRIMER INTENTO SIMULADO"
                     aviso_hasta = ahora + 4.0
+                    dialogos.ultima = "AH, ¿ASÍ QUE INTENTAS DESHACERTE DE MÍ?"
+                    dialogos.hasta = ahora + 4.8
                 elif action and action[0] == "apologize":
                     hostile.apologize()
                     dialogos.ultima = "NO LO HAGAS COSTUMBRE."
                     dialogos.hasta = ahora + 4.8
+                    aviso_travesura = "TEST LAB // ESTADO HOSTIL RESTABLECIDO"
+                    aviso_hasta = ahora + 2.5
                 nivel = int(ajustes.get("visual_glitch_level", nivel))
                 continue
             if ev.type == pygame.KEYDOWN:
