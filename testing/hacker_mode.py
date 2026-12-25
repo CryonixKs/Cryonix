@@ -22,6 +22,7 @@ class HackerMode:
         self.started_at = 0.0
         self.ends_at = 0.0
         self.next_message_at = 0.0
+        self.next_prank_at = 0.0
         self.message = "INITIALIZING..."
 
     def roll(self, now):
@@ -36,7 +37,8 @@ class HackerMode:
         self.active = True
         self.started_at = now
         self.ends_at = now + self.DURATION
-        self.next_message_at = now + random.uniform(8.0, 15.0)
+        self.next_message_at = now + random.uniform(5.0, 9.0)
+        self.next_prank_at = now + random.uniform(9.0, 15.0)
         self.message = random.choice(self.MESSAGES)
 
     def stop(self):
@@ -44,6 +46,7 @@ class HackerMode:
         self.started_at = 0.0
         self.ends_at = 0.0
         self.next_message_at = 0.0
+        self.next_prank_at = 0.0
         self.message = "SESSION TERMINATED BY USER"
 
     def remaining(self, now):
@@ -58,5 +61,12 @@ class HackerMode:
             return True
         if now >= self.next_message_at:
             self.message = random.choice(self.MESSAGES)
-            self.next_message_at = now + random.uniform(22.0, 42.0)
+            self.next_message_at = now + random.uniform(8.0, 15.0)
         return False
+
+    def take_prank(self, now):
+        """Entrega una travesura visual cada cierto tiempo mientras el modo siga activo."""
+        if not self.active or now < self.next_prank_at:
+            return None
+        self.next_prank_at = now + random.uniform(14.0, 24.0)
+        return random.choice(("cursor", "glitch", "dialogue", "blink", "stare"))
