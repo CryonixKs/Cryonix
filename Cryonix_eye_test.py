@@ -903,7 +903,9 @@ def main():
         roto = abre < .15
         ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
         gx, gy = glitches.pupil_offset(tiempo_comportamiento)
-        # Pulso visual suave mientras Spotify reproduce. No modifica el audio ni el volumen.\n        pulso_musical = (0.045 * (0.5 + 0.5 * math.sin(ahora * math.tau * 2.0))) if spotify_state["playing"] else 0.0\n        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt)
+        # Pulso visual suave mientras Spotify reproduce. No modifica el audio ni el volumen.
+        pulso_musical = (0.045 * (0.5 + 0.5 * math.sin(ahora * math.tau * 2.0))) if spotify_state["playing"] else 0.0
+        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
