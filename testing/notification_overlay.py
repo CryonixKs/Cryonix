@@ -87,6 +87,14 @@ class NotificationOverlay:
             self.animation_duration = 0.24
 
     def _draw(self, message, offset=0, glitch=0.0):
+        if any("\uac00" <= c <= "\ud7a3" for c in message):
+            family = "Malgun Gothic"
+        elif any("\u3040" <= c <= "\u30ff" for c in message):
+            family = "Yu Gothic UI"
+        elif any("\u4e00" <= c <= "\u9fff" for c in message):
+            family = "Microsoft YaHei UI"
+        else:
+            family = "Consolas"
         c = self.canvas
         c.delete("all")
         x = 5 + int(offset)
@@ -110,7 +118,7 @@ class NotificationOverlay:
             lines.append(current)
         c.create_text(
             x + 13, 42, anchor="nw", text="\n".join(lines[:2]),
-            fill="#f4edff", font=("Consolas", 10, "bold"), width=310
+            fill="#f4edff", font=(family, 10, "bold"), width=310
         )
         c.create_polygon(
             x + 160, 78, x + 179, 78, x + 169, 87,
