@@ -737,7 +737,7 @@ def main():
                         ajustes.set("compact_pinned", False)
                         ajustes.set("compact_clickthrough", False)
                     else:
-                        pygame.display.set_mode((380, 300), pygame.RESIZABLE)
+                        pygame.display.set_mode((380, 300), pygame.NOFRAME)
                         window_modes.refresh_window_handle()
                         window_modes.place_compact()
                         if ajustes.get("compact_pinned", False):
@@ -805,7 +805,7 @@ def main():
                     pygame.display.toggle_fullscreen()
                     ojo = Escena(*pygame.display.get_surface().get_size())
             if ev.type == pygame.MOUSEBUTTONDOWN:
-                if ev.button == 1 and not window_modes.clickthrough and ev.pos[1] < 34:
+                if ev.button == 1 and not compact and not window_modes.clickthrough and ev.pos[1] < 34:
                     controles, zona_titulo = dibujar_marco_hitboxes(pygame.display.get_surface())
                     if controles["close"].collidepoint(ev.pos):
                         if hostile.handle_close_attempt():
@@ -916,7 +916,8 @@ def main():
             pantalla.blit(angry_text, (18, 18))
             line = ui.render("AH, ¿YA VOLVISTE?", True, (255, 175, 185))
             pantalla.blit(line, line.get_rect(midbottom=(W/2, H-42)))
-        dibujar_marco_cryonix(pantalla, ahora)
+        if not compact:
+            dibujar_marco_cryonix(pantalla, ahora)
         pygame.display.flip()
         reloj.tick(30)
 
