@@ -30,10 +30,15 @@ REACTIONS: dict[str, tuple[str, ...]] = {
 class ReactionManager:
     def __init__(self, memory=None) -> None:
         self.memory = memory
+        self.dictionary = None
         self.last_by_event: dict[str, str] = {}
 
     def choose(self, event_id: str) -> str:
         options = list(REACTIONS.get(event_id, ("...",)))
+        if self.dictionary is not None:
+            extra = self.dictionary.generate(context=event_id)
+            if extra not in options:
+                options.append(extra)
         if self.memory:
             recent_events = self.memory.data.get("last_events", [])[-8:]
             callbacks = {
