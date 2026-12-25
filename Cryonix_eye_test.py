@@ -939,13 +939,17 @@ def main():
                 fuera_de_foco_anterior = fuera_de_foco
             else:
                 fuera_de_foco_anterior = False
-                notification_overlay.hide()
+                # No ocultar una burbuja lanzada manualmente desde TEST LAB.
+                if ahora >= notificacion_forzada_hasta:
+                    notification_overlay.hide()
                 dialogos.actualizar(ahora)
                 dialogos.dibujar(pantalla, ahora)
         else:
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
-            notification_overlay.hide()
+            # La prueba manual debe funcionar incluso si los diálogos automáticos están desactivados.
+            if ahora >= notificacion_forzada_hasta:
+                notification_overlay.hide()
         menu.draw(pantalla)
         if ahora < hostile_prank_until:
             # Cursor falso: la broma es visual; el puntero real nunca se mueve.
