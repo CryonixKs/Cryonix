@@ -12,6 +12,7 @@ from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from reactions.language_glitch import LanguageGlitch
+from reactions.story_teller import StoryTeller
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
@@ -150,26 +151,34 @@ class Dialogos:
         if not self.ultima or ahora >= self.hasta:
             return
         W, H = pantalla.get_size()
-        alpha = min(225, int(225 * min(1, (self.hasta-ahora)/0.6, (ahora-(self.hasta-6.5))/0.45)))
+        alpha = min(225, int(225 * min(1, (self.hasta-ahora)/0.8, (ahora-(self.hasta-18.0))/0.6)))
         if alpha <= 0:
             return
-        # Panel compacto con borde cian/magenta, en la zona inferior.
-        ancho = min(W-36, max(420, int(W*0.62)))
-        alto = 62
-        x, y = (W-ancho)//2, H-alto-48
+        ancho = min(W-36, max(420, int(W*0.72)))
+        fuente = self.fuente_para(self.ultima, 15 if getattr(self, "es_historia", False) else 17)
+        palabras, lineas, actual = self.ultima.split(), [], ""
+        for palabra in palabras:
+            prueba = (actual + " " + palabra).strip()
+            if fuente.size(prueba)[0] > ancho-28 and actual:
+                lineas.append(actual)
+                actual = palabra
+            else:
+                actual = prueba
+        if actual:
+            lineas.append(actual)
+        lineas = lineas[:6 if getattr(self, "es_historia", False) else 2]
+        alto = (36 + len(lineas)*19) if getattr(self, "es_historia", False) else 62
+        x, y = (W-ancho)//2, H-alto-42
         panel = pygame.Surface((ancho, alto), pygame.SRCALPHA)
-        pygame.draw.rect(panel, (8, 3, 24, int(alpha*.88)), (0, 0, ancho, alto), border_radius=7)
-        pygame.draw.rect(panel, (0, 235, 255, alpha), (0, 0, ancho, alto), 1, border_radius=7)
-        pygame.draw.line(panel, (255, 35, 170, alpha), (10, alto-5), (ancho-10, alto-5), 1)
-        tag = self.etiqueta.render("CRYONIX // MENSAJE DEL SISTEMA", True, (170, 115, 255))
-        panel.blit(tag, (13, 8))
-        texto = self.ultima
-        # Ajuste sencillo para que el texto nunca salga del panel.
-        fuente = self.fuente_para(texto, 17)
-        while fuente.size(texto)[0] > ancho-26 and len(texto) > 8:
-            texto = texto[:-5] + "…"
-        linea = fuente.render(texto, True, (230, 239, 255))
-        panel.blit(linea, (13, 29))
+        pygame.draw.rect(panel, (8, 3, 24, int(alpha*.90)), (0, 0, ancho, alto), border_radius=8)
+        borde = (255, 80, 190) if getattr(self, "es_historia", False) else (0, 235, 255)
+        pygame.draw.rect(panel, (*borde, alpha), (0, 0, ancho, alto), 1, border_radius=8)
+        tag_text = "CRYONIX // TRANSMISIÓN DE ARCHIVO" if getattr(self, "es_historia", False) else "CRYONIX // MENSAJE DEL SISTEMA"
+        tag = self.etiqueta.render(tag_text, True, (205, 135, 255))
+        panel.blit(tag, (13, 7))
+        for i, linea in enumerate(lineas):
+            rendered = fuente.render(linea, True, (240, 235, 255))
+            panel.blit(rendered, (13, 25+i*19))
         pantalla.blit(panel, (x, y))
 
 
@@ -704,6 +713,7 @@ def main():
     ojo, cam, reloj = Escena(*tam), Camara(), pygame.time.Clock()
     ui = pygame.font.SysFont("consolas,monospace", 18)
     dialogos = Dialogos()
+    historias = StoryTeller()
 
     # Sistemas externos: el ojo sigue siendo el motor visual principal.
     test_data = Path.home() / ".cryonix_test"
@@ -1196,11 +1206,22 @@ def main():
                 notification_overlay.hide()
                 if not compact:
                     dialogos.actualizar(ahora)
+                    historia = historias.update(ahora, busy=ahora < dialogos.hasta)
+                    if historia and ajustes.get("dialogues_enabled", True):
+                        dialogos.ultima = historia["text"]
+                        dialogos.hasta = ahora + historia["duration"]
+                        dialogos.siguiente = ahora + random.uniform(12.0, 20.0)
+                        dialogos.es_historia = True
+                        memoria.record_event("story_" + historia["id"])
+                        memoria.record_dialogue(dialogos.ultima)
+                    elif ahora >= dialogos.hasta:
+                        dialogos.es_historia = False
                     dialogos.dibujar(pantalla, ahora)
             fuera_de_foco_anterior = fuera_de_foco
         else:
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
+            dialogos.es_historia = False
             notification_overlay.hide()
         hacker.update(tiempo_comportamiento)
         if hacker.active:
