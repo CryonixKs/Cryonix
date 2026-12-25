@@ -772,6 +772,26 @@ def main():
         tiempo_comportamiento = time.monotonic()
         personalidad.update(dt, idle=quieto > 0.7)
         evento, _ = comportamientos.update(tiempo_comportamiento)
+        nivel_actual = int(ajustes.get('mischief_level', 1))
+        if nivel_actual >= 4 and ultimo_nivel_travesura < 4:
+            aviso_travesura = 'ABSOLUTE CHAOS // PUEDE ABRIR/CERRAR APPS Y PERDER TRABAJO SIN GUARDAR'
+            aviso_hasta = ahora + 8.0
+            prox_level4_reminder = ahora + 600
+        if nivel_actual < 4:
+            prox_level4_reminder = ahora + 600
+        elif ahora >= prox_level4_reminder:
+            aviso_travesura = 'RECORDATORIO NIVEL 4 // PUEDEN CERRARSE APPS Y PERDERSE CAMBIOS SIN GUARDAR'
+            aviso_hasta = ahora + 7.0
+            prox_level4_reminder = ahora + 600
+        ultimo_nivel_travesura = nivel_actual
+        if (nivel_actual >= 4 or hacker.active) and ahora >= prox_app_prank:
+            if app_pranks.execute_random():
+                aviso_travesura = 'APP PRANK // ' + app_pranks.last_result
+                aviso_hasta = ahora + 4.5
+                if ajustes.get('dialogues_enabled', True):
+                    dialogos.ultima = random.choice(('¿ESA VENTANA ERA IMPORTANTE? UPS.', 'Te abrí algo. De nada. O quizá no.', 'Cerré una ventana. No preguntes cuál.', 'ABSOLUTE CHAOS // multitarea involuntaria.'))
+                    dialogos.hasta = ahora + 4.5
+            prox_app_prank = ahora + (random.uniform(22, 38) if hacker.active else random.uniform(45, 85))
         if evento and evento != glitches.event_id:
             duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
             if evento == "frame_skip" and not hacker.active and hacker.roll(tiempo_comportamiento):
