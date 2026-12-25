@@ -15,6 +15,7 @@ from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.test_settings_menu import TestSettingsMenu
 from testing.window_modes import WindowModes
+from testing.notification_overlay import NotificationOverlay
 
 R = random.uniform
 TAU = math.tau
@@ -598,6 +599,7 @@ def main():
     ajustes = SettingsManager(test_data / "settings.json")
     compact = bool(ajustes.get("compact_mode", False))
     window_modes = WindowModes()
+    notification_overlay = NotificationOverlay()
     if compact:
         pygame.display.set_mode((380, 300), pygame.NOFRAME)
         ojo = Escena(380, 300)
@@ -662,7 +664,7 @@ def main():
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 if hostile.handle_close_attempt():
-                    cam.apagar(); window_modes.close(); pygame.quit(); return
+                    cam.apagar(); notification_overlay.close(); window_modes.close(); pygame.quit(); return
                 hostile_prank_until = ahora + 1.2
                 aviso_travesura = "NO. TODAVÍA NO."
                 aviso_hasta = ahora + 3.0
@@ -917,13 +919,12 @@ def main():
             if compact:
                 fuera_de_foco = not window_modes.is_focused()
                 burbuja_activa = bool(dialogos.ultima and ahora < dialogos.hasta)
-                # La ventana sube temporalmente para que la notificación no quede detrás
-                # de la aplicación que estás usando. Después respeta F8/pinned.
-                window_modes.set_notification_topmost(fuera_de_foco and burbuja_activa)
-                if fuera_de_foco:
-                    dialogos.dibujar_burbuja(pantalla, ahora)
+                if fuera_de_foco and burbuja_activa:
+                    notification_overlay.show(dialogos.ultima, dialogos.hasta-ahora)
+                else:
+                    notification_overlay.hide()
             else:
-                window_modes.set_notification_topmost(False)
+                notification_overlay.hide()
                 dialogos.dibujar(pantalla, ahora)
         else:
             dialogos.ultima = ""
@@ -962,6 +963,7 @@ def main():
                 pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
         else:
             dibujar_marco_cryonix(pantalla, ahora)
+        notification_overlay.update(focused=(not compact or window_modes.is_focused()))
         pygame.display.flip()
         reloj.tick(30)
 
