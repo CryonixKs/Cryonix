@@ -84,8 +84,9 @@ class ThemeSoundscape:
         try:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(frequency=DEFAULT_RATE, size=-16, channels=2, buffer=512)
-            if pygame.mixer.get_num_channels() < CHANNEL + 1:
-                pygame.mixer.set_num_channels(CHANNEL + 1)
+            # El canal 6 es para efectos; el 7 queda disponible para la voz.
+            if pygame.mixer.get_num_channels() < 8:
+                pygame.mixer.set_num_channels(8)
             self.channel = pygame.mixer.Channel(CHANNEL)
             self.channel.set_volume(self.volume)
             mixer_rate, _, mixer_channels = pygame.mixer.get_init()
