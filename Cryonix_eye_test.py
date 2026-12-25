@@ -106,7 +106,9 @@ class Dialogos:
             self.ultima = self.language_glitch.apply(original)
             self._idioma_procesado = self.ultima
 
-    def actualizar(self, ahora):
+    def actualizar(self, ahora, busy=False):
+        if busy:
+            return
         if ahora >= self.siguiente:
             opciones = [x for x in self.frases if x != self.ultima]
             self.ultima = random.choice(opciones)
@@ -1214,20 +1216,24 @@ def main():
                 if not fuera_de_foco_anterior:
                     notificacion_siguiente = ahora + 2.5
                 if ahora >= notificacion_siguiente:
-                    mensaje = dialogos.language_glitch.apply(random.choice(dialogos.frases))
-                    notification_overlay.show(mensaje, 5.5)
-                    # Las burbujas también se narran cuando Cryonix está fuera de foco.
-                    if ajustes.get("voice_enabled", False):
-                        voz.speak(mensaje)
-                    notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
+                    # No reemplaza una burbuja ni corta una lectura en curso.
+                    if not voz.is_busy and not notification_overlay.visible:
+                        mensaje = dialogos.language_glitch.apply(random.choice(dialogos.frases))
+                        notification_overlay.show(mensaje, 5.5)
+                        if ajustes.get("voice_enabled", False):
+                            voz.speak(mensaje)
+                        notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
             else:
                 notification_overlay.hide()
                 if not compact:
                     # Una anécdota conserva su espacio completo; los diálogos normales esperan.
                     if not (getattr(dialogos, "es_historia", False) and ahora < dialogos.hasta):
                         dialogos.es_historia = False
-                        dialogos.actualizar(ahora)
-                    historia = historias.update(ahora, busy=ahora < dialogos.hasta)
+                        dialogos.actualizar(ahora, busy=voz.is_busy)
+                    historia = historias.update(
+                        ahora,
+                        busy=(ahora < dialogos.hasta or voz.is_busy)
+                    )
                     if historia and ajustes.get("dialogues_enabled", True):
                         dialogos.ultima = historia["text"]
                         dialogos.hasta = ahora + historia["duration"]
@@ -1311,6 +1317,9 @@ def main():
             if ajustes.get("voice_enabled", False):
                 voz.speak(texto_actual)
             ultimo_hablado = texto_actual
+        # El texto permanece visible mientras Edge TTS genera/reproduce el audio.
+        if voz.is_busy and texto_actual:
+            dialogos.hasta = max(dialogos.hasta, ahora + 0.20)
         elif not texto_actual or ahora >= dialogos.hasta:
             ultimo_hablado = ""
         notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
