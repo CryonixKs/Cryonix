@@ -11,6 +11,7 @@ from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
+from reactions.language_glitch import LanguageGlitch
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
@@ -74,21 +75,32 @@ def crear_dialogos():
 class Dialogos:
     def __init__(self):
         self.frases = crear_dialogos()
+        self.language_glitch = LanguageGlitch(chance=0.10)
+        self._idioma_procesado = None
         self.ultima = ""
         self.hasta = 0.0
         self.siguiente = time.time() + random.uniform(5, 9)
         self.fuente = pygame.font.SysFont("consolas,monospace", 17, bold=True)
         self.etiqueta = pygame.font.SysFont("consolas,monospace", 11, bold=True)
 
+    def aplicar_confusion_idioma(self):
+        """Procesa cada diálogo una sola vez, aunque se dibuje en varias superficies."""
+        if self.ultima and self.ultima != self._idioma_procesado:
+            original = self.ultima
+            self.ultima = self.language_glitch.apply(original)
+            self._idioma_procesado = self.ultima
+
     def actualizar(self, ahora):
         if ahora >= self.siguiente:
             opciones = [x for x in self.frases if x != self.ultima]
             self.ultima = random.choice(opciones)
+            self._idioma_procesado = None
             self.hasta = ahora + random.uniform(4.0, 6.5)
             self.siguiente = ahora + random.uniform(9.0, 16.0)
 
     def dibujar_burbuja(self, pantalla, ahora):
         """Burbuja pequeña para cuando la ventana no tiene el foco."""
+        self.aplicar_confusion_idioma()
         if not self.ultima or ahora >= self.hasta:
             return
         W, H = pantalla.get_size()
@@ -117,6 +129,7 @@ class Dialogos:
         pantalla.blit(capa, (x, y))
 
     def dibujar(self, pantalla, ahora):
+        self.aplicar_confusion_idioma()
         if not self.ultima or ahora >= self.hasta:
             return
         W, H = pantalla.get_size()
@@ -1030,7 +1043,7 @@ def main():
                 if not fuera_de_foco_anterior:
                     notificacion_siguiente = ahora + 2.5
                 if ahora >= notificacion_siguiente:
-                    mensaje = random.choice(dialogos.frases)
+                    mensaje = dialogos.language_glitch.apply(random.choice(dialogos.frases))
                     notification_overlay.show(mensaje, 5.5)
                     notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
             else:
