@@ -42,10 +42,8 @@ class BehaviorManager:
         for event_id, cfg in EVENTS.items():
             if self.level < cfg["min_level"]:
                 continue
-            last = self.last_event_at.get(event_id, 0.0)
-            if now - last < cfg["cooldown"]:
+            if now - self.last_event_at.get(event_id, 0.0) < cfg["cooldown"]:
                 continue
-            # Evita repetir una anomalía recién vista.
             if self.memory and self.memory.recently_seen(event_id, 4):
                 continue
             eligible.extend([event_id] * cfg["weight"])
@@ -53,7 +51,6 @@ class BehaviorManager:
         if not eligible:
             return None, ended
 
-        # Las oportunidades son deliberadamente escasas en niveles bajos.
         chance = (0.10 + self.level * 0.055) * self.frequency
         if random.random() > min(0.55, chance):
             return None, ended
