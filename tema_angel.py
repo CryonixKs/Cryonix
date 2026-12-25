@@ -293,6 +293,7 @@ class TemaAngel:
             self._preparar(W, H)
 
         poder = self._fase(ahora)
+        self.animation_power = poder
         abre = round(max(0.0, min(1.0, float(abre))) * 24) / 24
         pupila = max(0.25, min(1.25, float(pupila)))
         a, ir = self.a, self.ir
