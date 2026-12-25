@@ -18,6 +18,9 @@ class VoiceEngine:
         self._ready = threading.Event()
         self.available = False
         self.error = ""
+        # Si la opción ya estaba activada al iniciar Cryonix, arranca el motor también.
+        if self.enabled:
+            self.set_enabled(True)
 
     def set_enabled(self, enabled: bool) -> None:
         self.enabled = bool(enabled)
