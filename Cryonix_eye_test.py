@@ -532,6 +532,7 @@ def main():
     nivel = int(ajustes.get("visual_glitch_level", 1))
     glitches = GlitchManager()
     aviso_travesura, aviso_hasta = "", 0.0
+    hostile_prank_until = 0.0
     preguntar, completa, ver = not ajustes.get("camera_enabled", False), False, True
     if not preguntar:
         cam.encender()
@@ -565,6 +566,7 @@ def main():
             if ev.type == pygame.QUIT:
                 if hostile.handle_close_attempt():
                     cam.apagar(); pygame.quit(); return
+                hostile_prank_until = ahora + 1.2
                 aviso_travesura = "NO. TODAVÍA NO."
                 aviso_hasta = ahora + 3.0
                 dialogos.ultima = "AH, ¿ASÍ QUE INTENTAS DESHACERTE DE MÍ?"
@@ -597,6 +599,7 @@ def main():
                 if ev.key == pygame.K_ESCAPE:
                     if hostile.handle_close_attempt():
                         cam.apagar(); pygame.quit(); return
+                    hostile_prank_until = ahora + 1.2
                     aviso_travesura = "NO. TODAVÍA NO."
                     aviso_hasta = ahora + 3.0
                     dialogos.ultima = "NO HE TERMINADO CONTIGO."
@@ -712,6 +715,13 @@ def main():
         else:
             dialogos.ultima = ""
         menu.draw(pantalla)
+        if ahora < hostile_prank_until:
+            # Cursor falso: la broma es visual; el puntero real nunca se mueve.
+            px, py = pygame.mouse.get_pos()
+            fx, fy = min(W-24, px+34), min(H-24, py+24)
+            pygame.draw.polygon(pantalla, (255, 55, 170), [(fx, fy), (fx+2, fy+22), (fx+8, fy+16), (fx+15, fy+25), (fx+20, fy+21), (fx+13, fy+13), (fx+22, fy+11)], 2)
+            prank_label = ui.render("NOPE", True, (255, 95, 190))
+            pantalla.blit(prank_label, (max(4, fx-4), max(4, fy-25)))
         if hostile.angry:
             tint = pygame.Surface((W, H), pygame.SRCALPHA)
             tint.fill((150, 0, 25, 38))
