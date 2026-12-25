@@ -534,10 +534,60 @@ class Caos:
                 pantalla.blit(self.anterior, (x + random.randint(-24,24), y), (x, y, w, h))
         self.anterior = pantalla.copy()
 
+
+
+def dibujar_marco_hitboxes(pantalla):
+    W, _ = pantalla.get_size()
+    x = W - 126
+    return {
+        "min": pygame.Rect(x, 0, 42, 34),
+        "max": pygame.Rect(x+42, 0, 42, 34),
+        "close": pygame.Rect(x+84, 0, 42, 34),
+    }, pygame.Rect(0, 0, max(0, W-126), 34)
+
+def dibujar_marco_cryonix(pantalla, ahora):
+    """Barra de título y controles propios, con micro-glitches decorativos."""
+    W, _ = pantalla.get_size()
+    alto = 34
+    barra = pygame.Surface((W, alto), pygame.SRCALPHA)
+    pygame.draw.rect(barra, (9, 5, 24, 242), (0, 0, W, alto))
+    pygame.draw.line(barra, (145, 65, 225, 210), (0, alto-1), (W, alto-1), 1)
+    pygame.draw.line(barra, (0, 225, 255, 100), (0, 1), (W, 1), 1)
+    fuente = pygame.font.SysFont("consolas,monospace", 13, bold=True)
+    marca = fuente.render("◈  CRYONIX  //  TEST BUILD", True, (220, 195, 255))
+    barra.blit(marca, (12, 10))
+    # Pequeñas interferencias que recorren la barra de vez en cuando.
+    if int(ahora * 7) % 13 == 0:
+        gx = int((ahora * 173) % max(1, W-90))
+        pygame.draw.rect(barra, (0, 235, 255, 150), (gx, 5, 18, 2))
+        pygame.draw.rect(barra, (255, 35, 160, 150), (gx+5, 27, 12, 2))
+    botones = {}
+    x = W - 3*42
+    for nombre, rect in zip(("min", "max", "close"),
+                            (pygame.Rect(x, 0, 42, alto),
+                             pygame.Rect(x+42, 0, 42, alto),
+                             pygame.Rect(x+84, 0, 42, alto))):
+        botones[nombre] = rect
+        hover = rect.collidepoint(pygame.mouse.get_pos())
+        if hover:
+            color = (100, 45, 145, 230) if nombre != "close" else (190, 35, 85, 235)
+            pygame.draw.rect(barra, color, (rect.x, 2, rect.w, alto-4), border_radius=5)
+        cx, cy = rect.center
+        col = (240, 225, 255) if not hover else (255, 255, 255)
+        if nombre == "min":
+            pygame.draw.line(barra, col, (cx-6, cy+4), (cx+6, cy+4), 2)
+        elif nombre == "max":
+            pygame.draw.rect(barra, col, (cx-6, cy-6, 12, 12), 2, border_radius=1)
+        else:
+            pygame.draw.line(barra, col, (cx-5, cy-5), (cx+5, cy+5), 2)
+            pygame.draw.line(barra, col, (cx+5, cy-5), (cx-5, cy+5), 2)
+    pantalla.blit(barra, (0, 0))
+    return botones, pygame.Rect(0, 0, max(0, W-126), alto)
+
 def main():
     pygame.init()
     tam = (1100, 700)
-    pantalla = pygame.display.set_mode(tam, pygame.RESIZABLE)
+    pantalla = pygame.display.set_mode(tam, pygame.NOFRAME)
     pygame.display.set_caption("Cryonix // TEST BUILD")
     ojo, cam, reloj = Escena(*tam), Camara(), pygame.time.Clock()
     ui = pygame.font.SysFont("consolas,monospace", 18)
@@ -549,7 +599,7 @@ def main():
     compact = bool(ajustes.get("compact_mode", False))
     window_modes = WindowModes()
     if compact:
-        pygame.display.set_mode((380, 300), pygame.RESIZABLE)
+        pygame.display.set_mode((380, 300), pygame.NOFRAME)
         ojo = Escena(380, 300)
         window_modes.place_compact()
     if ajustes.get("compact_pinned", False) and compact:
@@ -682,7 +732,7 @@ def main():
                     if not compact:
                         window_modes.set_clickthrough(False)
                         window_modes.set_pinned(False)
-                        pygame.display.set_mode((1100, 700), pygame.RESIZABLE)
+                        pygame.display.set_mode((1100, 700), pygame.NOFRAME)
                         window_modes.refresh_window_handle()
                         ajustes.set("compact_pinned", False)
                         ajustes.set("compact_clickthrough", False)
@@ -755,6 +805,23 @@ def main():
                     pygame.display.toggle_fullscreen()
                     ojo = Escena(*pygame.display.get_surface().get_size())
             if ev.type == pygame.MOUSEBUTTONDOWN:
+                if ev.button == 1 and not window_modes.clickthrough and ev.pos[1] < 34:
+                    controles, zona_titulo = dibujar_marco_hitboxes(pygame.display.get_surface())
+                    if controles["close"].collidepoint(ev.pos):
+                        if hostile.handle_close_attempt():
+                            cam.apagar(); window_modes.close(); pygame.quit(); return
+                        hostile_prank_until = ahora + 1.2
+                        aviso_travesura = "NO. TODAVÍA NO."
+                        aviso_hasta = ahora + 3.0
+                        dialogos.ultima = "NO HE TERMINADO CONTIGO."
+                        dialogos.hasta = ahora + 4.8
+                    elif controles["min"].collidepoint(ev.pos):
+                        window_modes.minimize()
+                    elif controles["max"].collidepoint(ev.pos):
+                        window_modes.toggle_maximize()
+                    elif zona_titulo.collidepoint(ev.pos):
+                        window_modes.begin_drag()
+                    continue
                 parpadeos.append(ahora)
 
         pantalla = pygame.display.get_surface()
@@ -849,6 +916,7 @@ def main():
             pantalla.blit(angry_text, (18, 18))
             line = ui.render("AH, ¿YA VOLVISTE?", True, (255, 175, 185))
             pantalla.blit(line, line.get_rect(midbottom=(W/2, H-42)))
+        dibujar_marco_cryonix(pantalla, ahora)
         pygame.display.flip()
         reloj.tick(30)
 
