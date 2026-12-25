@@ -20,6 +20,7 @@ from reactions.theme_dialogues import ThemeDialogues
 from reactions.language_glitch import LanguageGlitch
 from reactions.story_teller import StoryTeller
 from voice.voice_engine import VoiceEngine
+from audio.theme_soundscape import ThemeSoundscape
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
@@ -736,6 +737,7 @@ def main():
     test_data = Path.home() / ".cryonix_test"
     ajustes = SettingsManager(test_data / "settings.json")
     voz = VoiceEngine(enabled=ajustes.get("voice_enabled", False))
+    sonidos_tema = ThemeSoundscape(enabled=True, volume=0.18)
     ultimo_hablado = ""
     spotify = SpotifyMonitor(enabled=ajustes.get("spotify_enabled", True))
     music_font = pygame.font.SysFont("consolas,monospace", 12, bold=True)
@@ -1241,6 +1243,20 @@ def main():
             progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
             ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
+        # Los efectos solo acompañan la animación especial propia del tema.
+        if tema_nombre == "angel":
+            intensidad_sonora = getattr(angel, "animation_power", 0.0)
+        elif tema_nombre == "vigilia":
+            intensidad_sonora = getattr(vigilia, "animation_power", 0.0)
+        elif tema_nombre in temas_extra:
+            intensidad_sonora = getattr(temas_extra[tema_nombre], "animation_power", 0.0)
+        elif tema_nombre == "original" and glitches.event_id == "iris_escape":
+            progreso = (tiempo_comportamiento - glitches.started_at) / max(0.01, glitches.duration)
+            intensidad_sonora = max(0.0, min(1.0, 4.0 * min(progreso, 1.0 - progreso)))
+        else:
+            intensidad_sonora = 0.0
+        sonidos_tema.update(tema_nombre, intensidad_sonora, ahora)
+
         if ver: vista_previa(pantalla, cam, ui)
 
         if spotify_state["playing"]:
@@ -1390,6 +1406,7 @@ def main():
         pygame.display.flip()
         reloj.tick(30)
 
+    sonidos_tema.close()
     voz.close()
 
 if __name__ == "__main__":
