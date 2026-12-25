@@ -37,3 +37,7 @@ python -m unittest tests.test_hostile_takeover
 - Al estar en modo compacto y la ventana no tener el foco, los diálogos aparecen como burbujas sobre el ojo.
 - Click-through y fijado solo se habilitan en modo compacto. Al volver al modo normal se desactivan.
 - En sistemas que no sean Windows, pin/click-through no están disponibles; el modo compacto y las burbujas sí.
+
+
+### Marco de ventana personalizado
+La build experimental usa una barra propia sin los controles nativos de Windows, tanto en modo normal como compacto. Incluye minimizar, maximizar/restaurar y cerrar; la barra permite arrastrar la ventana. Los botones tienen estados hover y pequeños destellos glitch. El botón cerrar conserva el comportamiento de Hostile Takeover.
