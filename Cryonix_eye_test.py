@@ -16,6 +16,7 @@ from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
 from testing.app_pranks import AppPranks
+from testing.ambient_behavior import AmbientBehavior
 from testing.test_settings_menu import TestSettingsMenu
 from testing.window_modes import WindowModes
 from testing.notification_overlay import NotificationOverlay
@@ -110,6 +111,9 @@ class Dialogos:
             self._idioma_procesado = None
             self.hasta = ahora + random.uniform(4.0, 6.5)
             self.siguiente = ahora + random.uniform(9.0, 16.0)
+            if random.random() < 0.035:
+                self.ultima = random.choice(("¿CRYONIX? ESE NO ERA MI NOMBRE.", "IDENTITY CHECK // ¿QUIÉN SOY?", "No recuerdo haber elegido este nombre.", "CRYONIX.exe ha olvidado cómo llamarse."))
+                self._idioma_procesado = None
 
     def dibujar_burbuja(self, pantalla, ahora):
         """Burbuja pequeña para cuando la ventana no tiene el foco."""
@@ -720,6 +724,7 @@ def main():
     memoria = MemoryManager(test_data / "memory.json")
     hostile = HostileTakeover(test_data / "hostile_state.json")
     hacker = HackerMode()
+    ambient = AmbientBehavior()
     app_pranks = AppPranks()
     prox_app_prank = time.time() + random.uniform(35, 65)
     prox_level4_reminder = time.time() + 600
@@ -772,6 +777,17 @@ def main():
         tiempo_comportamiento = time.monotonic()
         personalidad.update(dt, idle=quieto > 0.7)
         evento, _ = comportamientos.update(tiempo_comportamiento)
+        evento_ambiental = ambient.update(tiempo_comportamiento, focused=window_modes.is_focused())
+        if evento_ambiental and ajustes.get("dialogues_enabled", True):
+            tipo_ambiental, dato_ambiental = evento_ambiental
+            if tipo_ambiental == "window_change":
+                dialogos.ultima = random.choice(("¿OTRA VENTANA? ¿QUÉ ESTÁS ABRIENDO?", "CAMBIASTE DE PANTALLA. LO VI.", "Esa ventana llamó mi atención.", "¿Y ESA APLICACIÓN? ...Nada, curiosidad."))
+            else:
+                dialogos.ultima = random.choice(("No estaba mirando hacia allá. Bueno, sí.", "Creo que escuché algo en ese rincón.", "Mi iris tomó una decisión propia.", "No estaba distraído. Estaba observando."))
+            dialogos.hasta = ahora + 4.5
+            dialogos.siguiente = ahora + random.uniform(12, 20)
+            memoria.record_event("ambient_" + tipo_ambiental)
+            memoria.record_dialogue(dialogos.ultima)
         nivel_actual = int(ajustes.get('mischief_level', 1))
         if nivel_actual >= 4 and ultimo_nivel_travesura < 4:
             aviso_travesura = 'ABSOLUTE CHAOS // PUEDE ABRIR/CERRAR APPS Y PERDER TRABAJO SIN GUARDAR'
@@ -1034,6 +1050,7 @@ def main():
             ox, oy = math.tanh((px - W/2)/(W*.45)), math.tanh((py - H/2)/(H*.45))
         if ahora > prox_salto:
             sx, sy, prox_salto = R(-.07,.07), R(-.07,.07), ahora + R(.4, 1.8)
+        ox, oy = ambient.adjust_gaze(ox, oy, tiempo_comportamiento)
         if glitches.event_id == "stare":
             mx += (0.0 - mx)*.18
             my += (0.0 - my)*.18
