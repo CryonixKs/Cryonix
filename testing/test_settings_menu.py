@@ -12,6 +12,7 @@ TESTS = (
     ("RÁFAGA GLITCH", ("glitch_burst",)),
     ("HOSTILE TAKEOVER", ("arm_hostile",)),
     ("PEDIR PERDÓN", ("apologize",)),
+    ("PROBAR BURBUJA", ("test_notification",)),
 )
 
 class TestSettingsMenu(SettingsMenu):
