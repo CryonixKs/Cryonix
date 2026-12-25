@@ -1250,9 +1250,17 @@ def main():
             intensidad_sonora = getattr(vigilia, "animation_power", 0.0)
         elif tema_nombre in temas_extra:
             intensidad_sonora = getattr(temas_extra[tema_nombre], "animation_power", 0.0)
-        elif tema_nombre == "original" and glitches.event_id == "iris_escape":
-            progreso = (tiempo_comportamiento - glitches.started_at) / max(0.01, glitches.duration)
-            intensidad_sonora = max(0.0, min(1.0, 4.0 * min(progreso, 1.0 - progreso)))
+        elif tema_nombre == "original":
+            # ORIGINAL: acompaña la rotura radial del ojo (Caos.rotura),
+            # no la fuga independiente del iris ni los eventos de diálogo.
+            progreso_rotura = (ahora - caos.ini) / 2.4
+            if 0.0 <= progreso_rotura < 1.0:
+                intensidad_sonora = min(1.0, progreso_rotura * 7.0) * (
+                    1.0 if progreso_rotura < 0.45
+                    else max(0.0, (1.0 - progreso_rotura) / 0.55)
+                ) ** 2
+            else:
+                intensidad_sonora = 0.0
         else:
             intensidad_sonora = 0.0
         sonidos_tema.update(tema_nombre, intensidad_sonora, ahora)
