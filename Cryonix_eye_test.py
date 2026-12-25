@@ -906,7 +906,7 @@ def main():
                         dialogos.hasta = ahora + 5.0
                     personalidad.react_to_glitch()
                     if ajustes.get("dialogues_enabled", True):
-                        dialogos.ultima = reacciones.choose(event_id)
+                        dialogos.ultima = dialogos.generar(event_id)
                         dialogos.hasta = ahora + 4.8
                     aviso_travesura = f"TEST LAB // {event_id.upper()}"
                     aviso_hasta = ahora + 2.2
