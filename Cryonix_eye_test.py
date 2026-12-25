@@ -1053,7 +1053,10 @@ def main():
                     aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
                 elif ev.key == pygame.K_x and tema_activo:
-                    vigilia.despertar(ahora)
+                    if tema_nombre == "angel":
+                        angel.despertar(ahora)
+                    elif tema_nombre == "vigilia":
+                        vigilia.despertar(ahora)
                 elif ev.key == pygame.K_r:
                     caos.romper(ahora)
                 elif ev.key == pygame.K_g:
