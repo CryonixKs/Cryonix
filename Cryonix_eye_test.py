@@ -714,7 +714,7 @@ def main():
                     continue
                 if ev.key == pygame.K_ESCAPE:
                     if hostile.handle_close_attempt():
-                        cam.apagar(); pygame.quit(); return
+                        cam.apagar(); window_modes.close(); pygame.quit(); return
                     hostile_prank_until = ahora + 1.2
                     aviso_travesura = "NO. TODAVÍA NO."
                     aviso_hasta = ahora + 3.0
