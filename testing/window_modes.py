@@ -98,7 +98,7 @@ class WindowModes:
         if sys.platform != "win32":
             return True
         hwnd = self._window_handle()
-        return bool(hwnd and self._user32.GetForegroundWindow() == hwnd)
+        return bool(hwnd and self._user32.GetForegroundWindow().value == hwnd.value)
 
     def close(self):
         if sys.platform == "win32":
