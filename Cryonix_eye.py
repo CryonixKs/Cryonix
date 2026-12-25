@@ -222,6 +222,26 @@ class Escena:
             pantalla.blit(girado, girado.get_rect(center=pos))
 
 
+    def dibujar_iris_suelto(self, pantalla, direccion, progreso):
+        """Renderiza el iris separado del párpado durante una anomalía breve."""
+        fase = max(0.0, min(1.0, progreso))
+        viaje = math.sin(math.pi * fase)
+        cx, cy = self.c
+        x = int(cx + direccion * self.r * (1.28 + 0.16 * viaje))
+        y = int(cy - self.r * (0.48 + 0.08 * viaje))
+        radio = max(8, int(self.r * 0.19))
+        centro = (x, y)
+        pygame.draw.circle(pantalla, (0, 245, 255), centro, radio + 5, 3)
+        pygame.draw.circle(pantalla, (255, 35, 160), centro, radio + 2, 2)
+        pygame.draw.circle(pantalla, (18, 5, 75), centro, radio)
+        pygame.draw.circle(pantalla, (105, 45, 235), centro, int(radio * 0.72))
+        pygame.draw.circle(pantalla, (5, 0, 25), centro, int(radio * 0.34))
+        pygame.draw.circle(
+            pantalla, (255, 255, 255),
+            (x - int(radio * 0.32), y - int(radio * 0.34)),
+            max(2, int(radio * 0.12))
+        )
+
     def estrella(self, sup, c, tam, color):
         pygame.draw.polygon(sup, color, [polar(c, tam if i % 2 == 0 else tam*.18, i*TAU/8) for i in range(8)])
 
@@ -614,7 +634,9 @@ def main():
         caos.rotura(pantalla, ahora)
         glitch(pantalla, pico if rafaga else base)
         caos.lag(pantalla, ahora)
-        glitches.dibujar_suelto(pantalla, ojo, tiempo_comportamiento)
+        if glitches.event_id == "iris_escape":
+            progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
+            ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
         if ver: vista_previa(pantalla, cam, ui)
 
