@@ -643,22 +643,65 @@ def dibujar_marco_cryonix(pantalla, ahora):
     pantalla.blit(barra, (0, 0))
     return botones, pygame.Rect(0, 0, max(0, W-126), alto)
 
+def dibujar_hacker_theme(surface, ahora):
+    """Grading verde/negro, ojo rojo y glitches propios del Hacker Mode."""
+    w, h = surface.get_size()
+    capa = pygame.Surface((w, h), pygame.SRCALPHA)
+    capa.fill((0, 15, 2, 105))
+    # Scanlines verdes y cortes horizontales intermitentes.
+    for y in range(0, h, 5):
+        pygame.draw.line(capa, (0, 255, 70, 24), (0, y), (w, y), 1)
+    rng = random.Random(int(ahora * 17))
+    for _ in range(5):
+        y = rng.randrange(h)
+        alto = rng.randint(2, 10)
+        pygame.draw.rect(capa, (0, 255, 65, rng.randint(35, 90)),
+                         (rng.randrange(max(1, w//3)), y, rng.randint(max(20, w//5), max(21, w//2)), alto))
+    surface.blit(capa, (0, 0))
+
+    # Ojo rojo sobre negro: forma almendrada, pupila oscura y anillos rojos.
+    cx, cy = w // 2, h // 2
+    rx, ry = int(min(w * .29, h * .46)), int(min(w * .16, h * .25))
+    ojo = pygame.Surface((w, h), pygame.SRCALPHA)
+    puntos = []
+    for i in range(25):
+        t = i / 24
+        x = cx - rx + 2 * rx * t
+        y = cy - ry * math.sin(math.pi * t)
+        puntos.append((int(x), int(y)))
+    for i in range(24, -1, -1):
+        t = i / 24
+        x = cx - rx + 2 * rx * t
+        y = cy + ry * math.sin(math.pi * t)
+        puntos.append((int(x), int(y)))
+    pygame.draw.polygon(ojo, (115, 0, 18, 235), puntos)
+    pygame.draw.lines(ojo, (255, 25, 45, 255), True, puntos, max(2, int(h * .004)))
+    pygame.draw.ellipse(ojo, (5, 0, 3, 255), (cx-rx*.27, cy-ry*.78, rx*.54, ry*1.56))
+    pygame.draw.ellipse(ojo, (210, 0, 28, 255), (cx-rx*.16, cy-ry*.48, rx*.32, ry*.96), max(2, int(h*.006)))
+    pygame.draw.ellipse(ojo, (0, 0, 0, 255), (cx-rx*.075, cy-ry*.22, rx*.15, ry*.44))
+    pygame.draw.circle(ojo, (255, 45, 55, 220), (int(cx-rx*.07), int(cy-ry*.20)), max(2, int(h*.009)))
+    surface.blit(ojo, (0, 0))
+    if int(ahora * 13) % 7 == 0:
+        y = rng.randrange(h)
+        pygame.draw.rect(surface, (0, 255, 65), (0, y, w, rng.randint(2, 5)))
+
+
 def dibujar_hacker_overlay(surface, hacker, fuente, ahora):
-    """Panel decorativo del Hacker Mode; no captura entradas ni controla el escritorio."""
+    """HUD del Hacker Mode con estética verde/negra."""
     if not hacker.active:
         return
     w, h = surface.get_size()
-    panel = pygame.Rect(14, h - 112, min(390, w - 28), 92)
+    panel = pygame.Rect(14, h - 112, min(410, w - 28), 92)
     capa = pygame.Surface(panel.size, pygame.SRCALPHA)
-    pygame.draw.rect(capa, (5, 4, 18, 232), capa.get_rect(), border_radius=9)
-    pygame.draw.rect(capa, (190, 55, 255, 245), capa.get_rect(), 2, border_radius=9)
-    pygame.draw.line(capa, (0, 235, 255, 210), (10, 27), (panel.w - 10, 27), 1)
-    title = fuente.render("CRYONIX // HOSTILE TAKEOVER", True, (230, 145, 255))
+    pygame.draw.rect(capa, (0, 8, 2, 238), capa.get_rect(), border_radius=4)
+    pygame.draw.rect(capa, (0, 255, 65, 255), capa.get_rect(), 2, border_radius=4)
+    pygame.draw.line(capa, (255, 25, 45, 235), (10, 27), (panel.w - 10, 27), 1)
+    title = fuente.render("CRYONIX // HOSTILE TAKEOVER", True, (0, 255, 75))
     capa.blit(title, (11, 7))
     remaining = max(0, int(hacker.remaining(ahora)))
     timer = f"SESSION {remaining//3600:02d}:{(remaining%3600)//60:02d}:{remaining%60:02d}"
-    capa.blit(fuente.render(timer, True, (0, 235, 255)), (11, 34))
-    capa.blit(fuente.render(hacker.message[:42], True, (245, 225, 255)), (11, 61))
+    capa.blit(fuente.render(timer, True, (255, 45, 55)), (11, 34))
+    capa.blit(fuente.render(hacker.message[:45], True, (205, 255, 210)), (11, 61))
     surface.blit(capa, panel.topleft)
 
 
@@ -1070,6 +1113,30 @@ def main():
             dialogos.ultima = ""
             notification_overlay.hide()
         hacker.update(tiempo_comportamiento)
+        if hacker.active:
+            travesura = hacker.take_prank(tiempo_comportamiento)
+            if travesura:
+                if travesura == "cursor":
+                    hostile_prank_until = ahora + 1.6
+                elif travesura == "glitch":
+                    fin_glitch, prox_glitch = ahora + 1.1, ahora + 1.3
+                elif travesura == "dialogue":
+                    dialogos.ultima = random.choice((
+                        "¿ME ESTABAS IGNORANDO? QUÉ FALTA DE RESPETO.",
+                        "SYSTEM OVERRIDE... mentira, solo quería llamar tu atención.",
+                        "No mires tanto el código. MÍRAME A MÍ.",
+                        "He cambiado de canal. ¿Te gusta el ruido?",
+                    ))
+                    dialogos.hasta = ahora + 4.5
+                    dialogos.siguiente = ahora + 8.0
+                elif travesura == "blink":
+                    parpadeos.extend((ahora, ahora + 0.10, ahora + 0.22))
+                elif travesura == "stare":
+                    aviso_travesura = "HOSTILE TAKEOVER // TE ESTOY MIRANDO"
+                    aviso_hasta = ahora + 2.0
+                hacker.message = random.choice(hacker.MESSAGES)
+        if hacker.active:
+            dibujar_hacker_theme(pantalla, ahora)
         menu.draw(pantalla)
         dibujar_hacker_overlay(pantalla, hacker, hacker_font, tiempo_comportamiento)
         if ahora < hostile_prank_until:
