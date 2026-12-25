@@ -13,6 +13,7 @@ from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from reactions.language_glitch import LanguageGlitch
 from reactions.story_teller import StoryTeller
+from voice.voice_engine import VoiceEngine
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
@@ -714,6 +715,8 @@ def main():
     ui = pygame.font.SysFont("consolas,monospace", 18)
     dialogos = Dialogos()
     historias = StoryTeller()
+    voz = VoiceEngine(enabled=ajustes.get("voice_enabled", False))
+    ultimo_hablado = ""
 
     # Sistemas externos: el ojo sigue siendo el motor visual principal.
     test_data = Path.home() / ".cryonix_test"
@@ -912,6 +915,18 @@ def main():
                 elif action and action[0] == "ambient_look_test":
                     ambient.force_look(tiempo_comportamiento)
                     aviso_travesura = "AMBIENT BEHAVIOR // MIRADA INDEPENDIENTE"
+                    aviso_hasta = ahora + 3.0
+                elif action and action[0] == "voice_test":
+                    if ajustes.get("voice_enabled", False):
+                        voz.speak("Hola. Soy Cryonix. Mi voz está funcionando correctamente.")
+                        aviso_travesura = "VOICE TEST // REPRODUCIENDO"
+                    else:
+                        aviso_travesura = "VOICE TEST // ACTIVA LA VOZ EN SETTINGS"
+                    aviso_hasta = ahora + 3.5
+                elif action and action[0] == "voice":
+                    voz.set_enabled(action[1])
+                    ultimo_hablado = ""
+                    aviso_travesura = "VOICE // ACTIVADA" if action[1] else "VOICE // DESACTIVADA"
                     aviso_hasta = ahora + 3.0
                 elif action and action[0] == "identity_test":
                     dialogos.ultima = "IDENTITY CHECK // ¿CRYONIX? ¿ESE SOY YO?"
@@ -1287,9 +1302,19 @@ def main():
                 pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
         else:
             dibujar_marco_cryonix(pantalla, ahora)
+        # La voz sigue el texto visible, sin bloquear el hilo gráfico.
+        texto_actual = dialogos.ultima if ajustes.get("dialogues_enabled", True) else ""
+        if texto_actual and texto_actual != ultimo_hablado and ahora < dialogos.hasta:
+            if ajustes.get("voice_enabled", False):
+                voz.speak(texto_actual)
+            ultimo_hablado = texto_actual
+        elif not texto_actual:
+            ultimo_hablado = ""
         notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
         pygame.display.flip()
         reloj.tick(30)
+
+    voz.close()
 
 if __name__ == "__main__":
     main()
