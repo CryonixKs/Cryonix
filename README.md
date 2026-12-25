@@ -38,3 +38,16 @@ Los datos se guardan en `~/.cryonix/` y no se suben al repositorio.
 ## Estado
 
 Desarrollo experimental. Los eventos son anomalías visuales simuladas: no congelan el equipo ni interfieren con otras aplicaciones.
+
+## Controles
+
+- `C`: activar/desactivar cámara (con consentimiento explícito).
+- `G`: cambiar intensidad visual del glitch.
+- `M`: recorrer el nivel de travesura de 0 a 4.
+- `R`: activar la rotura visual del ojo.
+- `V`: mostrar/ocultar la vista previa de cámara.
+- `ESPACIO` o clic: parpadear.
+- `F`: pantalla completa.
+- `ESC`: salir.
+
+Los niveles de travesura se guardan localmente. En esta primera integración, el nivel regula únicamente anomalías visuales y reacciones de Cryonix.
