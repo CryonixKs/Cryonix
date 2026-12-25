@@ -14,6 +14,7 @@ from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from reactions.dialogue_dictionary import DialogueDictionary
+from reactions.theme_dialogues import ThemeDialogues
 from reactions.language_glitch import LanguageGlitch
 from reactions.story_teller import StoryTeller
 from voice.voice_engine import VoiceEngine
@@ -83,6 +84,8 @@ class Dialogos:
     def __init__(self):
         self.frases = crear_dialogos()  # compatibilidad con módulos antiguos
         self.dictionary = DialogueDictionary()
+        self.theme_dialogues = ThemeDialogues()
+        self.tema = "original"
         self.memory = None
         self.language_glitch = LanguageGlitch(chance=0.10)
         self._idioma_procesado = None
@@ -111,12 +114,16 @@ class Dialogos:
             self.ultima = self.language_glitch.apply(original)
             self._idioma_procesado = self.ultima
 
+    def generar(self, evento=None):
+        """Genera una frase con la personalidad del tema visual activo."""
+        return self.theme_dialogues.generate(self.tema, evento)
+
     def actualizar(self, ahora, busy=False):
         if busy:
             return
         if ahora >= self.siguiente:
             self.dictionary.memory = self.memory
-            self.ultima = self.dictionary.generate()
+            self.ultima = self.generar()
             self._idioma_procesado = None
             self.hasta = ahora + random.uniform(4.0, 6.5)
             self.siguiente = ahora + random.uniform(9.0, 16.0)
@@ -776,6 +783,7 @@ def main():
     vigilia = TemaVigilia()
     angel = TemaAngel()
     tema_nombre = ajustes.get("eye_theme", "vigilia")
+    dialogos.tema = tema_nombre
     tema_activo = tema_nombre != "original"
     antes = time.time()
     ultimo_msg, desde = '', 0
@@ -807,10 +815,7 @@ def main():
         evento_ambiental = ambient.update(tiempo_comportamiento, focused=window_modes.is_focused())
         if evento_ambiental and ajustes.get("dialogues_enabled", True):
             tipo_ambiental, dato_ambiental = evento_ambiental
-            if tipo_ambiental == "window_change":
-                dialogos.ultima = random.choice(("¿OTRA VENTANA? ¿QUÉ ESTÁS ABRIENDO?", "CAMBIASTE DE PANTALLA. LO VI.", "Esa ventana llamó mi atención.", "¿Y ESA APLICACIÓN? ...Nada, curiosidad."))
-            else:
-                dialogos.ultima = random.choice(("No estaba mirando hacia allá. Bueno, sí.", "Creo que escuché algo en ese rincón.", "Mi iris tomó una decisión propia.", "No estaba distraído. Estaba observando."))
+            dialogos.ultima = dialogos.generar(tipo_ambiental)
             dialogos.hasta = ahora + 4.5
             dialogos.siguiente = ahora + random.uniform(12, 20)
             memoria.record_event("ambient_" + tipo_ambiental)
@@ -845,7 +850,7 @@ def main():
             glitches.start(evento, tiempo_comportamiento, duracion)
             personalidad.react_to_glitch()
             if ajustes.get('dialogues_enabled', True):
-                dialogos.ultima = reacciones.choose(evento)
+                dialogos.ultima = dialogos.generar(evento)
                 dialogos.hasta = ahora + 4.8
                 dialogos.siguiente = ahora + random.uniform(15, 22)
         glitches.update(tiempo_comportamiento)
@@ -872,6 +877,7 @@ def main():
                 action = menu.handle_event(ev)
                 if action and action[0] == "theme":
                     tema_nombre = action[1]
+                    dialogos.tema = tema_nombre
                     tema_activo = tema_nombre != "original"
                     aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
@@ -1050,6 +1056,7 @@ def main():
                     tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "original"
                     tema_activo = tema_nombre != "original"
                     ajustes.set("eye_theme", tema_nombre)
+                    dialogos.tema = tema_nombre
                     aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
                 elif ev.key == pygame.K_x and tema_activo:
@@ -1264,7 +1271,7 @@ def main():
                 if ahora >= notificacion_siguiente:
                     # No reemplaza una burbuja ni corta una lectura en curso.
                     if not voz.is_busy and not notification_overlay.visible:
-                        mensaje = dialogos.language_glitch.apply(random.choice(dialogos.frases))
+                        mensaje = dialogos.language_glitch.apply(dialogos.generar())
                         notification_overlay.show(mensaje, 5.5)
                         if ajustes.get("voice_enabled", False):
                             voz.speak(mensaje)
