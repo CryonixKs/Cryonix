@@ -1,4 +1,4 @@
-"""Tema VIGILIA: ojo humano de renderizado fotométrico, con iris violeta.
+"""Tema VIGILIA: ojo realista en ASCII morado. El ojo que nunca duerme.
 
 Prueba suelta:  python tema_vigilia.py   (ESPACIO parpadear, X animación, ESC salir)
 """
@@ -9,7 +9,7 @@ import numpy as np
 import pygame
 
 NOMBRE = "VIGILIA"
-CHARS = ""  # legado: VIGILIA ya no utiliza caracteres ASCII
+CHARS = " .:-=+*coaxzs#%&@"
 DURACION = 7.0                      # segundos que dura "El Despertar"
 
 
@@ -36,7 +36,7 @@ class TemaVigilia:
     # ---------- preparación (solo al cambiar el tamaño de la ventana) ----------
     def _preparar(self, W, H):
         self.tam = (W, H)
-        self.cw, self.ch = 3, 3  # renderizado por píxel agrupado, no caracteres ASCII
+        self.cw, self.ch = (7, 9) if W >= 700 else (4, 6)
         self.cols, self.filas = W // self.cw + 1, H // self.ch + 1
         self.r = min(W * .34, H * .52)
         px = np.arange(self.cols, dtype=np.float32) * self.cw + self.cw / 2
@@ -108,25 +108,24 @@ class TemaVigilia:
         # --- piel alrededor ---
         d = np.sqrt((X / 1.75) ** 2 + (Y / 1.08) ** 2)
         luz = np.clip(1 - d, 0, 1) ** .75
-        piel_luz = np.exp(-((X / 1.55) ** 2 + ((Y + .02) / .90) ** 2) * 1.55)
-        img = np.stack((34 + 112 * piel_luz, 19 + 66 * piel_luz, 24 + 62 * piel_luz), axis=-1).astype(np.float32)
-        img *= (.94 + .12 * self.grano)[..., None]
+        img = np.stack((118 * luz, 26 * luz, 172 * luz), axis=-1).astype(np.float32)
+        img *= (.82 + .36 * self.grano)[..., None]
         # pliegue del párpado, cuenca hundida y bordes húmedos
         pliegue = eje - .90 * curva ** .65
-        img = mezcla(img, (30, 13, 19), np.exp(-((Y - pliegue) / .05) ** 2) * curva ** .3 * .72)
-        img = mezcla(img, (178, 112, 112), np.exp(-((Y - pliegue - .09) / .07) ** 2) * curva * .30)
+        img = mezcla(img, (8, 0, 18), np.exp(-((Y - pliegue) / .05) ** 2) * curva ** .3 * .9)
+        img = mezcla(img, (150, 65, 190), np.exp(-((Y - pliegue - .09) / .07) ** 2) * curva * .45)
         ojeras = eje + .68 * curva ** .6
-        img = mezcla(img, (40, 22, 29), np.exp(-((Y - ojeras) / .09) ** 2) * curva * .48)
+        img = mezcla(img, (18, 0, 35), np.exp(-((Y - ojeras) / .09) ** 2) * curva * .7)
         en_ancho = (np.abs(X) < 1.32)
-        img = mezcla(img, (205, 145, 145), np.exp(-((Y - abajo - .035) / .025) ** 2) * en_ancho * .42)
-        img = mezcla(img, (48, 24, 31), np.exp(-((Y - arriba + .045) / .040) ** 2) * en_ancho * .70)
+        img = mezcla(img, (185, 80, 205), np.exp(-((Y - abajo - .035) / .025) ** 2) * en_ancho * .8)
+        img = mezcla(img, (10, 0, 20), np.exp(-((Y - arriba + .045) / .040) ** 2) * en_ancho * .95)
 
         # --- globo ocular ---
         esfera = np.clip(1 - (X / 1.38) ** 2 - (Y / .92) ** 2, 0, 1)
-        blanco = (.34 + .66 * esfera ** .65)[..., None] * np.array((226, 222, 216), np.float32)
-        blanco *= (.97 + .06 * self.grano)[..., None]
+        blanco = (.22 + .78 * esfera ** .65)[..., None] * np.array((196, 132, 238), np.float32)
+        blanco *= (.90 + .20 * self.grano)[..., None]
         venas = (self.venas < .55 + .95 * poder)
-        blanco = mezcla(blanco, (174, 91, 101), venas * (.18 + .08 * poder))
+        blanco = mezcla(blanco, (112, 8, 118), venas * (.65 + .30 * poder))
 
         # --- iris ---
         ix, iy = mx * .34, my * .15
@@ -140,11 +139,11 @@ class TemaVigilia:
         f1 = self.fibras[(a * 255).astype(int)]
         f2 = self.fibras2[((a + rn * .05) % 1.0 * 96).astype(int)]
         fibra = .55 * f1 + .45 * f2
-        iris = np.stack((48 + 92 * fibra, 22 + 46 * fibra ** 2, 112 + 126 * fibra), axis=-1).astype(np.float32)
+        iris = np.stack((95 + 120 * fibra, 8 + 75 * fibra ** 2, 165 + 90 * fibra), axis=-1).astype(np.float32)
         iris *= (.70 + .45 * np.clip(dy / ri + .5, 0, 1))[..., None]      # reflejo abajo
         collar = np.exp(-((rn - .52 - .05 * f2) / .07) ** 2)
-        iris = mezcla(iris, (190, 153, 224), collar * (.34 + .24 * audio))
-        iris = mezcla(iris, (18, 10, 31), suave(.78, 1.0, rn))              # anillo limbar
+        iris = mezcla(iris, (245, 150, 255), collar * (.55 + .40 * audio))
+        iris = mezcla(iris, (22, 0, 45), suave(.78, 1.0, rn))              # anillo limbar
 
         # --- pupila: se dilata, y durante el despertar se vuelve una rendija ---
         rp = ri * min(.78, .18 + .62 * pupila)
@@ -174,12 +173,32 @@ class TemaVigilia:
 
         self._pintar_ascii(pantalla, np.clip(img, 0, 255))
         self._pintar_pestanas(pantalla, abre)
-        # VIGILIA conserva una apariencia humana: sin HUD ni ojos sobrenaturales.
+        if poder > 0:
+            self._pintar_ojos_ocultos(pantalla, s, ix, iy)
+        estado = "DESPERTANDO" if poder > 0 else "OBSERVANDO"
+        etiqueta = self.ui.render(f"{NOMBRE}  //  {estado}", True, (205, 135, 255))
+        pantalla.blit(etiqueta, (14, H - 24))
 
     def _pintar_ascii(self, pantalla, img):
-        # El nombre se conserva por compatibilidad; ahora dibuja píxeles RGB reales.
-        base = pygame.surfarray.make_surface(np.clip(img, 0, 255).astype(np.uint8).swapaxes(0, 1))
-        pantalla.blit(pygame.transform.smoothscale(base, self.tam), (0, 0))
+        W, H = self.tam
+        # fondo tenue bajo las letras para que el volumen se lea
+        base = pygame.surfarray.make_surface((img * .38).astype(np.uint8).swapaxes(0, 1))
+        pantalla.blit(pygame.transform.scale(base, (self.cols * self.cw, self.filas * self.ch)), (0, 0))
+
+        brillo = img.max(axis=-1) / 255.0
+        idx = (brillo ** .85 * (len(CHARS) - 1)).astype(int)
+        q = (np.clip(img * 1.15, 0, 255) / 36).astype(int)          # 8 niveles por canal
+        clave = idx * 512 + q[..., 0] * 64 + q[..., 1] * 8 + q[..., 2]
+        js, iss = np.nonzero(idx)
+        lote = []
+        for j, i, k in zip(js.tolist(), iss.tolist(), clave[js, iss].tolist()):
+            g = self.glifos.get(k)
+            if g is None:
+                n, c = divmod(k, 512)
+                color = (c // 64 * 36, c // 8 % 8 * 36, c % 8 * 36)
+                g = self.glifos[k] = self.fuente.render(CHARS[n], True, color)
+            lote.append((g, (i * self.cw, j * self.ch)))
+        pantalla.blits(lote, False)
 
     def _punto(self, x, y):
         return (self.tam[0] / 2 + x * self.r, self.tam[1] / 2 + y * self.r)
@@ -213,8 +232,8 @@ class TemaVigilia:
                 g = grosor * (1 - k)
                 izq.append(self._punto(cx - g, cy))
                 der.append(self._punto(cx + g, cy))
-            pygame.draw.polygon(pantalla, (28, 13, 17), izq + der[::-1])
-            pygame.draw.aalines(pantalla, (78, 43, 45), False, izq)
+            pygame.draw.polygon(pantalla, (8, 0, 14), izq + der[::-1])
+            pygame.draw.aalines(pantalla, (105, 40, 150), False, izq)
 
     def _pintar_ojos_ocultos(self, pantalla, s, ix, iy):
         """Pequeños ojos se abren en la oscuridad, uno por uno, y todos miran al centro."""
