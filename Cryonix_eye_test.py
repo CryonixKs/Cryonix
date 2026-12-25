@@ -766,7 +766,7 @@ def main():
                     continue
                 if ev.key == pygame.K_ESCAPE:
                     if hostile.handle_close_attempt():
-                        cam.apagar(); window_modes.close(); pygame.quit(); return
+                        cam.apagar(); notification_overlay.close(); window_modes.close(); pygame.quit(); return
                     hostile_prank_until = ahora + 1.2
                     aviso_travesura = "NO. TODAVÍA NO."
                     aviso_hasta = ahora + 3.0
@@ -830,7 +830,7 @@ def main():
                     controles, zona_titulo = dibujar_marco_hitboxes(pygame.display.get_surface())
                     if controles["close"].collidepoint(ev.pos):
                         if hostile.handle_close_attempt():
-                            cam.apagar(); window_modes.close(); pygame.quit(); return
+                            cam.apagar(); notification_overlay.close(); window_modes.close(); pygame.quit(); return
                         hostile_prank_until = ahora + 1.2
                         aviso_travesura = "NO. TODAVÍA NO."
                         aviso_hasta = ahora + 3.0
