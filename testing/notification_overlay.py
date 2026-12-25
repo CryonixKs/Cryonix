@@ -1,6 +1,7 @@
 """Notificaciones flotantes independientes para Cryonix (Windows/Tkinter)."""
 import sys
 import time
+import random
 import tkinter as tk
 import ctypes
 
@@ -18,17 +19,24 @@ class NotificationOverlay:
             self.window.wm_attributes("-transparentcolor", self.bg)
         except tk.TclError:
             pass
+
         self.width, self.height = 350, 88
         sw = self.window.winfo_screenwidth()
-        self.window.geometry(f"{self.width}x{self.height}+{max(8, sw-self.width-24)}+28")
+        self.x = max(8, sw - self.width - 24)
+        self.y = 28
+        self.window.geometry(f"{self.width}x{self.height}+{self.x}+{self.y}")
         self.canvas = tk.Canvas(
             self.window, width=self.width, height=self.height,
             bg=self.bg, highlightthickness=0, bd=0
         )
         self.canvas.pack(fill="both", expand=True)
+
         self.current_text = None
         self.expires = 0.0
         self.visible = False
+        self.animation = "hidden"
+        self.animation_started = 0.0
+        self.animation_duration = 0.24
         self._apply_no_activate()
 
     def _apply_no_activate(self):
@@ -45,8 +53,7 @@ class NotificationOverlay:
             set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
             set_long.restype = ctypes.c_ssize_t
             exstyle = get_long(hwnd, -20)
-            # Tool window + no activate. Avoid WS_EX_TRANSPARENT here:
-            # it can interfere with painting of layered Tk windows on Windows.
+            # Tool window + no activate. No WS_EX_TRANSPARENT: can break Tk painting.
             exstyle |= 0x00000080 | 0x08000000
             set_long(hwnd, -20, exstyle)
             user32.SetWindowPos(
@@ -60,28 +67,37 @@ class NotificationOverlay:
         if not message:
             self.hide()
             return
-        if message != self.current_text:
+
+        changed = message != self.current_text
+        if changed:
             self.current_text = message
-            self.expires = time.time() + max(0.5, remaining)
-            self._draw(message)
-        elif not self.visible:
-            self.expires = time.time() + max(0.5, remaining)
+            self._draw(message, offset=24, glitch=1.0)
+        self.expires = time.time() + max(0.5, remaining)
+
         if not self.visible:
             self.window.deiconify()
             self.window.lift()
             self.visible = True
             self._apply_no_activate()
 
-    def _draw(self, message):
+        # A new message arriving during the exit animation re-enters cleanly.
+        if changed or self.animation in ("hidden", "exiting"):
+            self.animation = "entering"
+            self.animation_started = time.time()
+            self.animation_duration = 0.24
+
+    def _draw(self, message, offset=0, glitch=0.0):
         c = self.canvas
         c.delete("all")
-        # Tarjeta violeta translúcida con borde neón y cola de diálogo.
-        c.create_rectangle(5, 4, 344, 78, fill="#0c071d", outline="#a85cff", width=2)
-        c.create_line(18, 5, 105, 5, fill="#23dfff", width=2)
+        x = 5 + int(offset)
+        # Main card and its neon edges.
+        c.create_rectangle(x, 4, x + 339, 78, fill="#0c071d", outline="#a85cff", width=2)
+        c.create_line(x + 13, 5, x + 100, 5, fill="#23dfff", width=2)
         c.create_text(
-            18, 17, anchor="w", text="◈  CRYONIX  //  NOTIFICACIÓN",
+            x + 13, 17, anchor="w", text="◈  CRYONIX  //  NOTIFICACIÓN",
             fill="#d3a2ff", font=("Consolas", 9, "bold")
         )
+
         words, lines, current = message.split(), [], ""
         for word in words:
             test = (current + " " + word).strip()
@@ -93,25 +109,66 @@ class NotificationOverlay:
         if current:
             lines.append(current)
         c.create_text(
-            18, 42, anchor="nw", text="\n".join(lines[:2]),
+            x + 13, 42, anchor="nw", text="\n".join(lines[:2]),
             fill="#f4edff", font=("Consolas", 10, "bold"), width=310
         )
-        c.create_polygon(165, 78, 184, 78, 174, 87, fill="#0c071d", outline="#a85cff")
+        c.create_polygon(
+            x + 160, 78, x + 179, 78, x + 169, 87,
+            fill="#0c071d", outline="#a85cff"
+        )
+
+        # Fragmentos horizontales cian/magenta: se desplazan durante el glitch.
+        if glitch > 0.05:
+            for _ in range(2 + int(glitch * 5)):
+                yy = random.randint(8, 72)
+                hh = random.randint(1, max(2, int(3 + glitch * 5)))
+                dx = random.randint(-int(13 * glitch), int(13 * glitch))
+                color = random.choice(("#23dfff", "#ff35b5", "#a85cff"))
+                c.create_rectangle(
+                    max(0, x + dx), yy, min(self.width, x + 65 + dx), yy + hh,
+                    fill=color, outline=""
+                )
+
+    def _animate(self, now):
+        if self.animation == "entering":
+            p = min(1.0, max(0.0, (now - self.animation_started) / self.animation_duration))
+            # Entrada rápida con pequeños cortes antes de estabilizarse.
+            eased = 1.0 - (1.0 - p) ** 3
+            offset = int(24 * (1.0 - eased))
+            glitch = (1.0 - p) * (0.55 + 0.45 * abs(random.uniform(-1, 1)))
+            self._draw(self.current_text or "", offset, glitch)
+            if p >= 1.0:
+                self.animation = "shown"
+                self._draw(self.current_text or "")
+        elif self.animation == "exiting":
+            p = min(1.0, max(0.0, (now - self.animation_started) / self.animation_duration))
+            offset = -int(22 * p)
+            # Dos cortes finales y una breve desaparición intermitente.
+            glitch = (0.35 + 0.65 * p)
+            self._draw(self.current_text or "", offset, glitch)
+            if p >= 1.0:
+                self.window.withdraw()
+                self.visible = False
+                self.current_text = None
+                self.animation = "hidden"
 
     def update(self, focused=False):
         try:
-            if focused or time.time() >= self.expires:
+            now = time.time()
+            if self.visible and (focused or now >= self.expires):
                 self.hide()
+            self._animate(now)
             self.root.update_idletasks()
             self.root.update()
         except tk.TclError:
             pass
 
     def hide(self):
-        if self.visible:
-            self.window.withdraw()
-            self.visible = False
-            self.current_text = None
+        # La salida es animada; llamadas repetidas no reinician el temporizador.
+        if self.visible and self.animation != "exiting":
+            self.animation = "exiting"
+            self.animation_started = time.time()
+            self.animation_duration = 0.20
 
     def close(self):
         try:
