@@ -12,6 +12,7 @@ from array import array
 import pygame
 
 
+DEFAULT_RATE = 22050
 CHANNEL = 6
 VOLUME = 0.18
 
@@ -82,7 +83,7 @@ class ThemeSoundscape:
         self.error = ""
         try:
             if not pygame.mixer.get_init():
-                pygame.mixer.init(frequency=RATE, size=-16, channels=2, buffer=512)
+                pygame.mixer.init(frequency=DEFAULT_RATE, size=-16, channels=2, buffer=512)
             if pygame.mixer.get_num_channels() < CHANNEL + 1:
                 pygame.mixer.set_num_channels(CHANNEL + 1)
             self.channel = pygame.mixer.Channel(CHANNEL)
