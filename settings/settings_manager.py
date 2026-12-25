@@ -31,10 +31,19 @@ class SettingsManager:
                     self.data.update({k: v for k, v in loaded.items() if k in DEFAULTS})
         except (OSError, json.JSONDecodeError):
             pass
-        self.data["mischief_level"] = max(0, min(4, int(self.data["mischief_level"])))
-        self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
-        self.data["unexpected_behaviors"] = bool(self.data["unexpected_behaviors"])
-        self.data["dialogues_enabled"] = bool(self.data["dialogues_enabled"])
+        try:
+            level = int(self.data["mischief_level"])
+        except (TypeError, ValueError):
+            level = DEFAULTS["mischief_level"]
+        try:
+            frequency = float(self.data["glitch_frequency"])
+        except (TypeError, ValueError):
+            frequency = DEFAULTS["glitch_frequency"]
+        self.data["mischief_level"] = max(0, min(4, level))
+        self.data["glitch_frequency"] = max(0.1, min(3.0, frequency))
+        for key in ("unexpected_behaviors", "dialogues_enabled", "camera_enabled"):
+            if not isinstance(self.data.get(key), bool):
+                self.data[key] = DEFAULTS[key]
         return dict(self.data)
 
     def save(self) -> None:
