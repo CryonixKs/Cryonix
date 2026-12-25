@@ -16,6 +16,8 @@ TESTS = (
     ("PROBAR HACKER MODE", ("test_hacker",)),
     ("PROBAR TRAVESURA APP", ("app_prank_test",)),
     ("DETENER HACKER", ("stop_hacker",)),
+    ("PROBAR MIRADA", ("ambient_look_test",)),
+    ("CONFUSIÓN DE IDENTIDAD", ("identity_test",)),
 )
 
 class TestSettingsMenu(SettingsMenu):
