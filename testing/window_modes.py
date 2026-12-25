@@ -11,6 +11,7 @@ class WindowModes:
         self.clickthrough = False
         self._old_exstyle = None
         self._hotkey_registered = False
+        self._maximized = False
         if sys.platform == "win32":
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
             self._configure_api()
@@ -40,6 +41,11 @@ class WindowModes:
         u.SetWindowPos.argtypes = [w.HWND, w.HWND, ctypes.c_int, ctypes.c_int,
                                    ctypes.c_int, ctypes.c_int, w.UINT]
         u.SetWindowPos.restype = w.BOOL
+        u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
+        u.ShowWindow.restype = w.BOOL
+        u.ReleaseCapture.restype = w.BOOL
+        u.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        u.SendMessageW.restype = ctypes.c_ssize_t
         u.RegisterHotKey.argtypes = [w.HWND, ctypes.c_int, w.UINT, w.UINT]
         u.RegisterHotKey.restype = w.BOOL
         u.UnregisterHotKey.argtypes = [w.HWND, ctypes.c_int]
@@ -118,6 +124,30 @@ class WindowModes:
         hwnd_value = getattr(hwnd, "value", hwnd)
         foreground_value = getattr(foreground, "value", foreground)
         return bool(hwnd_value and foreground_value == hwnd_value)
+
+
+    def minimize(self):
+        hwnd = self._window_handle()
+        if hwnd and sys.platform == "win32":
+            self._user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+
+    def toggle_maximize(self):
+        hwnd = self._window_handle()
+        if not hwnd or sys.platform != "win32":
+            return
+        # SW_MAXIMIZE / SW_RESTORE funcionan también con ventanas sin marco.
+        if self._maximized:
+            self._user32.ShowWindow(hwnd, 9)
+            self._maximized = False
+        else:
+            self._user32.ShowWindow(hwnd, 3)
+            self._maximized = True
+
+    def begin_drag(self):
+        hwnd = self._window_handle()
+        if hwnd and sys.platform == "win32":
+            self._user32.ReleaseCapture()
+            self._user32.SendMessageW(hwnd, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN / HTCAPTION
 
     def close(self):
         if sys.platform == "win32":
