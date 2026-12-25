@@ -50,4 +50,4 @@ Desarrollo experimental. Los eventos son anomalías visuales simuladas: no conge
 - `F`: pantalla completa.
 - `ESC`: salir.
 
-Los niveles de travesura se guardan localmente. En esta primera integración, el nivel regula únicamente anomalías visuales y reacciones de Cryonix.
+Los niveles de travesura se guardan localmente. En esta primera integración, el nivel regula únicamente anomalías visuales y reacciones de Cryonix. El nivel 4 desbloquea además el evento **STARE**, en el que Cryonix deja de seguir el cursor durante unos instantes.
