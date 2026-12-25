@@ -1,213 +1,254 @@
-"""Tema ANGEL: ojo perlado con paleta marfil/lavanda/oro y animaciones propias.
-Renderer ligero: fondo cacheado, partículas limitadas y efectos dibujados con primitivas.
+"""Tema ANGEL: ojo ASCII perlado, iris dorado y luz lavanda.
+Comparte la técnica de sombreado por caracteres de VIGILIA, con identidad y animaciones propias.
 """
 import math
 import random
+
+import numpy as np
 import pygame
+
+NOMBRE = "ANGEL"
+CHARS = " .:-=+*coaxzs#%&@"
+
+
+def suave(a, b, x):
+    k = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return k * k * (3.0 - 2.0 * k)
+
+
+def mezcla(img, color, k):
+    k = np.asarray(k, dtype=np.float32)[..., None]
+    return img * (1.0 - k) + np.asarray(color, dtype=np.float32) * k
 
 
 class TemaAngel:
     def __init__(self):
-        self.particles = []
-        self.last_spawn = 0.0
-        self._size = None
-        self._background = None
-        self._font = None
-        self._last_blink = 0.0
-        self._blink_phase = 0.0
-        self._glint_phase = random.random() * math.tau
-        self._orbit_phase = random.random() * math.tau
-        self._flare_start = -99.0
-        self._next_flare = None
+        self.tam = None
+        self.glifos = {}
+        self.inicio = -99.0
+        self.proxima = None
+        rng = np.random.default_rng(29)
+        self.fibras = rng.random(256).astype(np.float32)
+        self.fibras2 = rng.random(113).astype(np.float32)
+        self.particulas = []
+        self.ultimo_spawn = 0.0
 
     def despertar(self, ahora):
-        """Activa el evento visual exclusivo ANGEL: Resplandor."""
-        self._flare_start = ahora
-        self._next_flare = ahora + random.uniform(28.0, 42.0)
+        """Activa la animación especial: el iris emite un resplandor dorado."""
+        self.inicio = ahora
 
-    def _flare_power(self, ahora):
-        if self._next_flare is None:
-            self._next_flare = ahora + random.uniform(16.0, 25.0)
-        if ahora >= self._next_flare:
+    def _fase(self, ahora):
+        if self.proxima is None:
+            self.proxima = ahora + random.uniform(17.0, 27.0)
+        if ahora >= self.proxima:
             self.despertar(ahora)
-        elapsed = ahora - self._flare_start
-        if not 0 <= elapsed <= 5.2:
+            self.proxima = ahora + random.uniform(31.0, 47.0)
+        s = ahora - self.inicio
+        if not 0.0 <= s <= 6.5:
             return 0.0
-        return max(0.0, min(1.0, elapsed / .65, (5.2 - elapsed) / .9))
+        return float(max(0.0, min(1.0, s / 1.0, (6.5 - s) / 1.25)))
 
-    def _prepare_background(self, size):
-        if self._size == size:
-            return
-        self._size = size
-        w, h = size
-        bg = pygame.Surface(size).convert()
-        # Gradiente malva oscuro en las esquinas -> perla cálida en el centro.
-        for y in range(h):
-            t = y / max(1, h - 1)
-            col = (
-                int(49 + 25 * t),
-                int(37 + 18 * t),
-                int(76 + 10 * t),
+    def _preparar(self, W, H):
+        self.tam = (W, H)
+        self.cw, self.ch = (7, 9) if W >= 700 else (4, 6)
+        self.cols, self.filas = W // self.cw + 1, H // self.ch + 1
+        self.r = min(W * .34, H * .52)
+        px = np.arange(self.cols, dtype=np.float32) * self.cw + self.cw / 2
+        py = np.arange(self.filas, dtype=np.float32) * self.ch + self.ch / 2
+        self.X, self.Y = np.meshgrid((px - W / 2) / self.r, (py - H / 2) / self.r)
+        rng = np.random.default_rng(41)
+        self.grano = rng.random(self.X.shape).astype(np.float32)
+        self.fuente = pygame.font.SysFont("consolas,couriernew,monospace", self.ch + 2, bold=True)
+        self.ui = pygame.font.SysFont("consolas,monospace", 13, bold=True)
+        self.glifos = {}
+        self.pestanas = [
+            (random.Random(i + 91).random(), random.Random(i + 391).random())
+            for i in range(70)
+        ]
+
+    def dibujar(self, pantalla, mx, my, abre, pupila, ahora, audio=0.0):
+        if pantalla.get_size() != self.tam:
+            self._preparar(*pantalla.get_size())
+        W, H = self.tam
+        X, Y = self.X, self.Y
+        poder = self._fase(ahora)
+
+        # Ojo almendrado y asimétrico, con el mismo volumen ASCII de VIGILIA.
+        u = np.clip(X / 1.30, -1.0, 1.0)
+        eje = -.10 * u + .025
+        curva = np.clip(1.0 - u * u, 0.0, 1.0)
+        arriba = eje - .66 * curva ** .80 * (1.0 - .14 * u) * abre
+        abajo = eje + .47 * curva ** .95 * (1.0 + .10 * u) * abre
+        dentro = suave(0.0, .03, Y - arriba) * suave(0.0, .03, abajo - Y) * (np.abs(X) < 1.30)
+
+        # Fondo de piel lavanda-gris, con luz cálida alrededor de la cuenca.
+        d = np.sqrt((X / 1.78) ** 2 + ((Y + .02) / 1.12) ** 2)
+        luz = np.clip(1.0 - d, 0.0, 1.0) ** .8
+        img = np.stack((
+            47 + 87 * luz,
+            39 + 68 * luz,
+            66 + 91 * luz,
+        ), axis=-1).astype(np.float32)
+        img *= (.90 + .20 * self.grano)[..., None]
+
+        # Sombras de cuenca y pliegues en tonos malva y ciruela.
+        pliegue = eje - .90 * curva ** .65
+        img = mezcla(img, (24, 18, 35), np.exp(-((Y - pliegue) / .055) ** 2) * curva ** .3 * .82)
+        img = mezcla(img, (151, 112, 157), np.exp(-((Y - pliegue - .095) / .075) ** 2) * curva * .48)
+        ojeras = eje + .68 * curva ** .6
+        img = mezcla(img, (35, 25, 45), np.exp(-((Y - ojeras) / .10) ** 2) * curva * .58)
+        img = mezcla(img, (194, 157, 170), np.exp(-((Y - abajo - .035) / .026) ** 2) * (np.abs(X) < 1.32) * .68)
+        img = mezcla(img, (34, 23, 43), np.exp(-((Y - arriba + .045) / .042) ** 2) * (np.abs(X) < 1.32) * .92)
+
+        # Esclerótica marfil: no blanco puro; tiene gradiente y sombra de párpado.
+        esfera = np.clip(1.0 - (X / 1.38) ** 2 - (Y / .92) ** 2, 0.0, 1.0)
+        perla = (.28 + .72 * esfera ** .62)[..., None] * np.array((235, 220, 205), np.float32)
+        perla *= (.94 + .12 * self.grano)[..., None]
+        perla = mezcla(perla, (190, 164, 178), np.clip((np.abs(X) - .72) * .34, 0, .25))
+        venas_luz = np.exp(-((Y - .16 * np.sin(X * 5)) / .012) ** 2) * (np.abs(X) > .72) * .10
+        perla = mezcla(perla, (190, 135, 145), venas_luz)
+
+        # Iris ámbar/dorado con fibras radiales y anillo limbar oscuro.
+        ix, iy = mx * .34, my * .15
+        dx, dy = X - ix, Y - iy
+        dist = np.sqrt(dx * dx + dy * dy)
+        ang = np.arctan2(dy, dx) / (2.0 * math.pi) + .5
+        ri = .46
+        rn = dist / ri
+        giro = poder * .035 * np.sin(rn * 8.0 - ahora * 3.0)
+        a = (ang + giro) % 1.0
+        f1 = self.fibras[(a * 255).astype(int)]
+        f2 = self.fibras2[((a + rn * .07) % 1.0 * 112).astype(int)]
+        fibra = .58 * f1 + .42 * f2
+        iris = np.stack((
+            151 + 91 * fibra,
+            91 + 91 * fibra ** 1.7,
+            35 + 54 * fibra,
+        ), axis=-1).astype(np.float32)
+        iris *= (.76 + .30 * np.clip(dy / ri + .5, 0, 1))[..., None]
+        collar = np.exp(-((rn - .53 - .045 * f2) / .065) ** 2)
+        iris = mezcla(iris, (255, 220, 151), collar * (.48 + .42 * audio + .42 * poder))
+        iris = mezcla(iris, (53, 34, 28), suave(.82, 1.0, rn))
+
+        # Pupila redonda, con dilatación sutil y reflejos de luz.
+        rp = ri * min(.76, .19 + .60 * pupila)
+        rp *= 1.0 + .025 * math.sin(ahora * 2.1)
+        forma_p = np.sqrt((dx / rp) ** 2 + (dy / rp) ** 2)
+        iris = mezcla(iris, (255, 232, 183), np.exp(-((forma_p - 1.18) / .18) ** 2) * poder * .85)
+        iris = mezcla(iris, (16, 13, 18), 1.0 - suave(.91, 1.08, forma_p))
+
+        globo = mezcla(perla, iris, 1.0 - suave(.95, 1.06, rn))
+        # Sombra superior: el ojo queda encajado bajo el párpado.
+        globo *= (.18 + .82 * suave(-.02, .38, Y - arriba))[..., None]
+        for gx, gy, rx, ry, k in ((-.15, -.14, .085, .070, 1.0), (.14, .14, .045, .035, .72)):
+            g = np.sqrt(((dx - gx) / rx) ** 2 + ((dy - gy) / ry) ** 2)
+            globo = mezcla(globo, (255, 249, 231), (1.0 - suave(.68, 1.18, g)) * k)
+        lag = np.sqrt(((X + 1.12) / .14) ** 2 + ((Y - .13 * abre ** .5) / .08) ** 2)
+        globo = mezcla(globo, (188, 112, 135), 1.0 - suave(.7, 1.1, lag))
+        img = mezcla(img, (13, 10, 19), dentro) + globo * dentro[..., None]
+
+        # El evento DESPERTAR ilumina el iris y baja un poco la luz del entorno.
+        if poder > 0:
+            img *= (1.0 - .22 * poder * (1.0 - dentro))[..., None]
+
+        self._pintar_ascii(pantalla, np.clip(img, 0, 255))
+        self._pintar_pestanas(pantalla, abre)
+
+        # Halo dorado fino y luz que recorre el borde del iris durante el despertar.
+        if poder > 0:
+            radio = self.r * (.48 + .035 * math.sin(ahora * 2.4))
+            pygame.draw.circle(
+                pantalla, (232, 190, 112),
+                (int(W / 2 + ix * self.r), int(H / 2 + iy * self.r)),
+                max(2, int(radio)), 1
             )
-            pygame.draw.line(bg, col, (0, y), (w, y))
-        cx, cy = w // 2, h // 2
-        # Placas de luz suaves y anillos de halo estáticos.
-        pygame.draw.ellipse(bg, (78, 61, 105), (cx-w*.39, cy-h*.31, w*.78, h*.62))
-        pygame.draw.ellipse(bg, (104, 82, 125), (cx-w*.32, cy-h*.24, w*.64, h*.48), 2)
-        pygame.draw.ellipse(bg, (133, 107, 143), (cx-w*.27, cy-h*.19, w*.54, h*.38), 1)
-        self._background = bg
-        self._font = pygame.font.SysFont("segoe ui", max(12, min(16, w // 65)), bold=True)
-
-    @staticmethod
-    def _spark(screen, x, y, size, color=(255, 232, 183)):
-        s = max(2, int(size))
-        pygame.draw.line(screen, color, (x-s*2, y), (x+s*2, y), 1)
-        pygame.draw.line(screen, color, (x, y-s*2), (x, y+s*2), 1)
-        pygame.draw.circle(screen, (255, 250, 232), (x, y), max(1, s//2))
-
-    def _spawn_particles(self, cx, cy, r, ahora):
-        if ahora - self.last_spawn >= .22 and len(self.particles) < 12:
-            self.last_spawn = ahora
-            side = random.choice((-1, 1))
-            self.particles.append([
-                cx + side * random.uniform(r*1.35, r*1.9),
-                cy + random.uniform(-r*.75, r*.72),
-                random.uniform(.25, .65),
-                random.uniform(1.4, 2.6),
-                random.uniform(0, math.tau),
-                side,
-            ])
-
-    def dibujar(self, screen, mx, my, abre, pupila, ahora, audio=0.0):
-        w, h = screen.get_size()
-        self._prepare_background((w, h))
-        screen.blit(self._background, (0, 0))
-        cx, cy = w // 2, int(h * .48)
-        r = min(w * .255, h * .325)
-        pulse = .5 + .5 * math.sin(ahora * 1.25)
-        flare = self._flare_power(ahora)
-        breathe = 1.0 + .012 * math.sin(ahora * 1.7)
-        open_factor = max(.035, min(1.0, float(abre)))
-        eye_w = r * 1.52 * breathe
-        eye_h = r * .70 * open_factor
-
-        # Halo animado: dos órbitas finas y cuatro pequeñas estrellas.
-        halo_alpha = int(105 + 45 * pulse + 75 * flare)
-        halo_col = (min(255, 167 + int(28*pulse)), min(255, 139 + int(28*pulse)), 205)
-        pygame.draw.ellipse(screen, (89, 70, 119), (cx-eye_w*1.22, cy-eye_h*1.72, eye_w*2.44, eye_h*3.44), 2)
-        pygame.draw.ellipse(screen, halo_col, (cx-eye_w*1.14, cy-eye_h*1.52, eye_w*2.28, eye_h*3.04), 1)
-        if flare > 0:
-            # Evento propio: corona de luz que se abre y se desvanece alrededor del ojo.
-            radius_x = eye_w * (1.20 + .34 * (1.0 - flare))
-            radius_y = eye_h * (1.58 + .42 * (1.0 - flare))
-            flare_color = (int(177 + 65*flare), int(143 + 65*flare), int(207 + 38*flare))
+        self._actualizar_particulas(pantalla, ahora)
+        if audio > .025:
+            alpha_width = max(1, min(3, int(audio * 8)))
             pygame.draw.ellipse(
-                screen, flare_color,
-                (cx-radius_x, cy-radius_y, radius_x*2, radius_y*2),
-                max(1, int(1 + 3*flare))
+                pantalla, (195, 157, 105),
+                (int(W*.13), int(H*.18), int(W*.74), int(H*.64)),
+                alpha_width
             )
-            for ray in range(12):
-                angle = ray * math.tau / 12 + ahora * .18
-                inner = eye_w * 1.28
-                outer = inner + eye_w * (.10 + .20*flare)
-                p1 = (int(cx + math.cos(angle)*inner), int(cy + math.sin(angle)*inner*.70))
-                p2 = (int(cx + math.cos(angle)*outer), int(cy + math.sin(angle)*outer*.70))
-                pygame.draw.line(screen, (235, 205, 160), p1, p2, 1)
-        for i in range(4):
-            a = ahora*.24 + i*math.tau/4
-            sx = int(cx + math.cos(a)*eye_w*1.27)
-            sy = int(cy + math.sin(a)*eye_h*1.62)
-            if i % 2 == 0 or pulse > .78:
-                self._spark(screen, sx, sy, 2.0 + pulse*1.2)
 
-        # Ojo almendrado con sombra lavanda, esclerótica marfil y borde dorado.
-        top, bottom = [], []
-        for i in range(81):
-            u = -1 + 2*i/80
-            curve = max(0.0, 1-u*u)
-            top.append((int(cx+u*eye_w), int(cy-eye_h*curve**.78)))
-            bottom.append((int(cx+u*eye_w), int(cy+eye_h*.77*curve**.86)))
-        shape = top + bottom[::-1]
-        shadow = [(int(x), int(y+r*.055)) for x, y in shape]
-        pygame.draw.polygon(screen, (35, 25, 53), shadow)
-        pygame.draw.polygon(screen, (111, 85, 129), shape)
-        pygame.draw.polygon(screen, (239, 224, 211), shape, 0)
-        pygame.draw.aalines(screen, (196, 157, 104), False, top)
-        pygame.draw.aalines(screen, (164, 127, 92), False, bottom)
-        pygame.draw.lines(screen, (119, 87, 112), False, top, max(2, int(r*.022)))
-        pygame.draw.lines(screen, (173, 137, 101), False, bottom, max(1, int(r*.012)))
-        crease = [(x, int(y-r*.105)) for x, y in top[7:-7]]
-        pygame.draw.lines(screen, (174, 145, 166), False, crease, max(1, int(r*.012)))
+        estado = "DESPERTANDO" if poder > .08 else "OBSERVANDO"
+        color_ui = (235, 198, 139) if poder > .08 else (207, 177, 215)
+        etiqueta = self.ui.render(f"{NOMBRE}  //  {estado}", True, color_ui)
+        pantalla.blit(etiqueta, (14, H - 24))
 
-        # Sombra de párpado superior: aporta volumen y evita el efecto de hoja blanca.
-        lid = [(x, int(y+r*.105)) for x, y in top]
-        pygame.draw.lines(screen, (190, 163, 176), False, lid, max(2, int(r*.075)))
-        pygame.draw.lines(screen, (255, 241, 218), False, top, max(1, int(r*.009)))
+    def _pintar_ascii(self, pantalla, img):
+        W, H = self.tam
+        base = pygame.surfarray.make_surface((img * .38).astype(np.uint8).swapaxes(0, 1))
+        pantalla.blit(pygame.transform.scale(base, (self.cols * self.cw, self.filas * self.ch)), (0, 0))
+        brillo = img.max(axis=-1) / 255.0
+        idx = (brillo ** .85 * (len(CHARS) - 1)).astype(int)
+        q = (np.clip(img * 1.12, 0, 255) / 36).astype(int)
+        clave = idx * 512 + q[..., 0] * 64 + q[..., 1] * 8 + q[..., 2]
+        js, iss = np.nonzero(idx)
+        lote = []
+        for j, i, k in zip(js.tolist(), iss.tolist(), clave[js, iss].tolist()):
+            glifo = self.glifos.get(k)
+            if glifo is None:
+                n, c = divmod(k, 512)
+                color = (c // 64 * 36, c // 8 % 8 * 36, c % 8 * 36)
+                glifo = self.glifos[k] = self.fuente.render(CHARS[n], True, color)
+            lote.append((glifo, (i * self.cw, j * self.ch)))
+        pantalla.blits(lote, False)
 
-        # Iris dorado con anillo exterior, fibras y reflejo móvil.
-        ix = int(cx + max(-1, min(1, mx))*r*.30)
-        iy = int(cy + max(-1, min(1, my))*r*.10)
-        ir = max(14, int(r*.405))
-        pygame.draw.circle(screen, (79, 54, 76), (ix, iy), ir+4)
-        pygame.draw.circle(screen, (139, 91, 48), (ix, iy), ir)
-        pygame.draw.circle(screen, (190, 139, 66), (ix, iy), int(ir*.91))
-        pygame.draw.circle(screen, (224, 183, 108), (ix, iy), int(ir*.77))
-        for i in range(64):
-            ang = i*math.tau/64
-            inner = ir*.43
-            outer = ir*(.84 + .045*math.sin(i*1.63))
-            p1 = (int(ix+math.cos(ang)*inner), int(iy+math.sin(ang)*inner))
-            p2 = (int(ix+math.cos(ang)*outer), int(iy+math.sin(ang)*outer))
-            color = (255, 224, 157) if i % 4 else (139, 91, 49)
-            pygame.draw.line(screen, color, p1, p2, 1)
-        # Anillo interior que pulsa como una respiración lenta.
-        ring_r = int(ir*(.52 + .018*math.sin(ahora*2.0)))
-        pygame.draw.circle(screen, (244, 207, 132), (ix, iy), ring_r, 1)
-        pupil_r = max(4, int(ir*(.20 + .13*max(0, min(1, pupila)))))
-        pupil_r = int(pupil_r * (1 + .035*math.sin(ahora*2.1)))
-        pygame.draw.circle(screen, (64, 43, 39), (ix, iy), pupil_r+2)
-        pygame.draw.circle(screen, (20, 17, 25), (ix, iy), pupil_r)
-        pygame.draw.circle(screen, (255, 251, 231), (ix-int(ir*.27), iy-int(ir*.30)), max(3, int(ir*.11)))
-        pygame.draw.circle(screen, (255, 255, 250), (ix+int(ir*.21), iy+int(ir*.17)), max(2, int(ir*.045)))
+    def _punto(self, x, y):
+        return (self.tam[0] / 2 + x * self.r, self.tam[1] / 2 + y * self.r)
 
-        # Reflejo que cruza lentamente el iris: animación exclusiva ANGEL.
-        sweep = (ahora*.34 + self._glint_phase) % math.tau
-        gx = int(ix + math.cos(sweep)*ir*.68)
-        gy = int(iy + math.sin(sweep)*ir*.68)
-        if math.hypot(gx-ix, gy-iy) < ir*.9:
-            self._spark(screen, gx, gy, 2.2 + pulse, (255, 238, 194))
+    def _pintar_pestanas(self, pantalla, abre):
+        for n, (a, b) in enumerate(self.pestanas):
+            superior = n < 46
+            u = -.94 + 1.90 * ((n / 45) if superior else ((n - 46) / 23))
+            curva = max(0.0, 1.0 - u * u)
+            eje = -.10 * u + .025
+            if superior:
+                y = eje - .66 * curva ** .80 * (1.0 - .14 * u) * abre
+                largo = .15 + .18 * a + .08 * max(0.0, u)
+                sy = -1 + 1.6 * (1.0 - abre)
+            else:
+                y = eje + .47 * curva ** .95 * (1.0 + .10 * u) * abre
+                largo = .05 + .09 * a
+                sy = 1
+            x = u * 1.30
+            lado = u * .85 + (b - .5) * .22
+            p0 = (x, y)
+            p1 = (x + lado * largo * .35, y + sy * largo * .85)
+            p2 = (x + lado * largo * 1.30, y + sy * largo * .65)
+            izq, der = [], []
+            grosor = .022 if superior else .010
+            for i in range(9):
+                k = i / 8
+                px = (1-k)**2*p0[0] + 2*k*(1-k)*p1[0] + k*k*p2[0]
+                py = (1-k)**2*p0[1] + 2*k*(1-k)*p1[1] + k*k*p2[1]
+                g = grosor * (1-k)
+                izq.append(self._punto(px-g, py))
+                der.append(self._punto(px+g, py))
+            pygame.draw.polygon(pantalla, (35, 24, 39), izq + der[::-1])
+            pygame.draw.aalines(pantalla, (157, 119, 157), False, izq)
 
-        # Pestañas pequeñas en tono ciruela, no negras.
-        for i in range(17):
-            u = -.92 + i*.115
-            idx = min(79, max(0, int((u+1)*40)))
-            x, y = top[idx]
-            length = max(3, int(r*(.025 + .032*(1-abs(u)))))
-            pygame.draw.line(screen, (86, 61, 83), (x, y), (x+int(u*length*.35), y-length), 2)
-
-        # Partículas cálidas que suben en espiral, con límite estricto de cantidad.
-        self._spawn_particles(cx, cy, r, ahora)
-        alive = []
-        for p in self.particles:
+    def _actualizar_particulas(self, pantalla, ahora):
+        if ahora - self.ultimo_spawn >= .24 and len(self.particulas) < 10:
+            self.ultimo_spawn = ahora
+            self.particulas.append([
+                random.uniform(0, self.tam[0]),
+                self.tam[1] + random.uniform(0, 18),
+                random.uniform(.25, .62),
+                random.uniform(0, math.tau),
+            ])
+        vivas = []
+        for p in self.particulas:
             p[1] -= p[2]
-            p[4] += .035
-            p[0] += math.sin(p[4])*.22
-            x, y = int(p[0]), int(p[1])
-            twinkle = .5 + .5*math.sin(ahora*2.7+p[4])
-            if y > -8:
-                alive.append(p)
-                if twinkle > .70:
-                    self._spark(screen, x, y, p[3]*twinkle)
+            p[3] += .025
+            x = int(p[0] + math.sin(p[3]) * 2.0)
+            y = int(p[1])
+            if y > -5:
+                vivas.append(p)
+                brillo = .5 + .5 * math.sin(ahora * 2.2 + p[3])
+                if brillo > .72:
+                    pygame.draw.circle(pantalla, (226, 195, 151), (x, y), 2)
                 else:
-                    pygame.draw.circle(screen, (203, 166, 119), (x, y), 1)
-        self.particles = alive
-
-        # Halo musical sutil: solo aumenta cuando Spotify está sonando.
-        if audio > .02:
-            music_r = 1 + int(min(5, audio*12))
-            pygame.draw.ellipse(screen, (194, 157, 105), (cx-eye_w*1.20, cy-eye_h*1.62, eye_w*2.40, eye_h*3.24), music_r)
-
-        # Etiqueta pequeña con identidad de tema.
-        label_text = "✧  RESPLANDOR  ✧" if flare > .08 else "✧  A N G E L  ✧"
-        label = self._font.render(label_text, True, (235, 207, 157))
-        screen.blit(label, label.get_rect(center=(cx, h-24)))
+                    pygame.draw.circle(pantalla, (160, 132, 169), (x, y), 1)
+        self.particulas = vivas
