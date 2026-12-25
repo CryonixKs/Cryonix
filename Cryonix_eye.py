@@ -1,7 +1,7 @@
 """Cryonix: ojo glitchcore.
 Instalar:  pip install pygame "opencv-python<5"
 Ejecutar:  python cryonix_glitchcore.py
-Teclas:  C cámara   R romper el ojo   G nivel de glitch   V vista previa   ESPACIO parpadear   F pantalla completa   ESC salir"""
+Teclas:  C cámara   R romper el ojo   G nivel de glitch   M travesura 0-4   V vista previa   ESPACIO parpadear   F pantalla completa   ESC salir"""
 import math, random, sys, threading, time
 import pygame
 
