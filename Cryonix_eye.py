@@ -5,7 +5,7 @@ Teclas:  C cámara   R romper el ojo   G nivel de glitch   M travesura 0-4   V v
 import math, random, sys, threading, time
 import pygame
 
-from behavior.behavior_manager import BehaviorManager, EVENTS
+from behavior.behavior_manager import BehaviorManager
 from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
 from personality.personality_engine import PersonalityEngine
@@ -540,7 +540,7 @@ def main():
         ahora = time.time()
         dt, antes = min(.1, ahora - antes), ahora
         tiempo_comportamiento = time.monotonic()
-        personalidad.update(dt, idle=quieto > 0.7 if 'quieto' in locals() else False)
+        personalidad.update(dt, idle=quieto > 0.7)
         evento, _ = comportamientos.update(tiempo_comportamiento)
         if evento and evento != glitches.event_id:
             duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
