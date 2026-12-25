@@ -1,6 +1,18 @@
-"""Ajustes exclusivos de la build experimental."""
+"""Panel de ajustes y laboratorio manual para la build experimental."""
 import pygame
 from settings.settings_menu import SettingsMenu
+
+TESTS = (
+    ("FRAME SKIP", ("trigger_event", "frame_skip")),
+    ("IRIS ESCAPE", ("trigger_event", "iris_escape")),
+    ("EXPRESSION DESYNC", ("trigger_event", "expression_desync")),
+    ("TEMPORAL DESYNC", ("trigger_event", "temporal_desync")),
+    ("THE STARE", ("trigger_event", "stare")),
+    ("ROTURA DEL OJO", ("visual_break",)),
+    ("RÁFAGA GLITCH", ("glitch_burst",)),
+    ("HOSTILE TAKEOVER", ("arm_hostile",)),
+    ("PEDIR PERDÓN", ("apologize",)),
+)
 
 class TestSettingsMenu(SettingsMenu):
     def __init__(self, settings, behaviors):
@@ -14,15 +26,22 @@ class TestSettingsMenu(SettingsMenu):
             return
         w, h = surface.get_size()
         panel = pygame.Rect(max(20, (w - 850)//2), max(20, (h - 620)//2), min(850, w-40), min(620, h-40))
-        y = panel.bottom - 88
-        buttons = [
-            (pygame.Rect(panel.x + 28, y, 220, 32), "PROBAR HOSTILE TAKEOVER", ("arm_hostile",)),
-            (pygame.Rect(panel.x + 260, y, 170, 32), "PEDIR PERDÓN", ("apologize",)),
-        ]
-        for rect, label, action in buttons:
-            pygame.draw.rect(surface, (45, 12, 52), rect, border_radius=6)
-            pygame.draw.rect(surface, (255, 55, 145), rect, 1, border_radius=6)
-            txt = self.small.render(label, True, (255, 225, 240))
+        # La zona inferior se convierte en un laboratorio; no altera los controles normales.
+        area = pygame.Rect(panel.x + 18, panel.bottom - 132, panel.w - 36, 112)
+        pygame.draw.rect(surface, (13, 7, 31), area, border_radius=8)
+        pygame.draw.rect(surface, (180, 55, 190), area, 1, border_radius=8)
+        title = self.small.render("TEST LAB // EJECUCIÓN MANUAL DE EVENTOS", True, (255, 105, 210))
+        surface.blit(title, (area.x + 10, area.y + 5))
+        gap, cols = 7, 3
+        bw = (area.w - 20 - gap * (cols - 1)) // cols
+        bh = 25
+        for i, (label, action) in enumerate(TESTS):
+            row, col = divmod(i, cols)
+            rect = pygame.Rect(area.x + 10 + col * (bw + gap), area.y + 25 + row * 27, bw, bh)
+            accent = (255, 65, 155) if action[0] in ("arm_hostile", "apologize") else (120, 75, 220)
+            pygame.draw.rect(surface, (35, 13, 53), rect, border_radius=5)
+            pygame.draw.rect(surface, accent, rect, 1, border_radius=5)
+            txt = self.small.render(label, True, (245, 225, 255))
             surface.blit(txt, txt.get_rect(center=rect.center))
             self.test_buttons.append((rect, action))
 
