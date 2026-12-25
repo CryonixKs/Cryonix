@@ -31,9 +31,12 @@ class StoryTeller:
     def __init__(self, interval: tuple[float, float] = (210.0, 360.0)):
         self.interval = interval
         self.seen: list[str] = []
-        self.next_at = random.uniform(95.0, 165.0)
+        self.next_at: float | None = None
 
     def update(self, now: float, busy: bool = False) -> dict[str, Any] | None:
+        if self.next_at is None:
+            self.next_at = now + random.uniform(95.0, 165.0)
+            return None
         if busy or now < self.next_at:
             return None
         available = [story for story in STORIES if story["id"] not in self.seen[-7:]]
