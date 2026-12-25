@@ -13,6 +13,8 @@ TESTS = (
     ("HOSTILE TAKEOVER", ("arm_hostile",)),
     ("PEDIR PERDÓN", ("apologize",)),
     ("PROBAR BURBUJA", ("test_notification",)),
+    ("PROBAR HACKER MODE", ("test_hacker",)),
+    ("DETENER HACKER", ("stop_hacker",)),
 )
 
 class TestSettingsMenu(SettingsMenu):
