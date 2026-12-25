@@ -1,3 +1,2 @@
 pygame>=2.5.0
-# Opcional: solo se necesita para la detección facial por cámara.
-opencv-python<5
+# Cámara opcional: pip install "opencv-python<5"
