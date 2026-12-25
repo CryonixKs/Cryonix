@@ -62,6 +62,8 @@ class SettingsMenu:
                         return ("camera", new_value)
                     elif key == "spotify_enabled":
                         return ("spotify", new_value)
+                    elif key == "voice_enabled":
+                        return ("voice", new_value)
                 elif kind == "level":
                     new_value = max(0, min(4, int(self.settings.get(key, 1)) + value))
                     self.settings.set(key, new_value)
@@ -146,6 +148,11 @@ class SettingsMenu:
             self._button(surface, (panel.right-135, y, 105, 29), "ACTIVO" if active else "DESACTIVADO",
                          ("toggle", key, 0), active)
             y += 48
+        self._text(surface, "Voz de Cryonix", (right, y+7), (220, 215, 240))
+        voice_on = bool(self.settings.get("voice_enabled", False))
+        self._button(surface, (panel.right-135, y, 105, 29), "ACTIVADA" if voice_on else "DESACTIVADA",
+                     ("toggle", "voice_enabled", 0), voice_on, (255, 80, 190))
+        self._text(surface, "Usa voces instaladas en Windows · local", (right, y+34), (150, 130, 180), self.small)
 
         pygame.draw.line(surface, (70, 45, 105), (left, panel.bottom-115), (panel.right-28, panel.bottom-115), 1)
         self._text(surface, "SISTEMAS EN DESARROLLO", (left, panel.bottom-98), (255, 70, 185))
