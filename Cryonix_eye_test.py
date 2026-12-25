@@ -856,6 +856,15 @@ def main():
                         dialogos.hasta = ahora + 4.8
                     aviso_travesura = f"TEST LAB // {event_id.upper()}"
                     aviso_hasta = ahora + 2.2
+                elif action and action[0] == "app_prank_test":
+                    if app_pranks.execute_random():
+                        aviso_travesura = "PRUEBA APP PRANK // " + app_pranks.last_result
+                    else:
+                        aviso_travesura = "APP PRANK // " + app_pranks.last_result
+                    aviso_hasta = ahora + 5.0
+                elif action and action[0] == "level4_warning":
+                    aviso_travesura = "ABSOLUTE CHAOS // PUEDE INTERRUMPIR/CERRAR APPS Y PERDER CAMBIOS SIN GUARDAR"
+                    aviso_hasta = ahora + 8.0
                 elif action and action[0] == "test_hacker":
                     hacker.force_activate(tiempo_comportamiento)
                     aviso_travesura = "HACKER MODE // ACTIVACIÓN DE PRUEBA"
