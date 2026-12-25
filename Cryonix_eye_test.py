@@ -13,6 +13,7 @@ from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
+from testing.hacker_mode import HackerMode
 from testing.test_settings_menu import TestSettingsMenu
 from testing.window_modes import WindowModes
 from testing.notification_overlay import NotificationOverlay
@@ -616,6 +617,25 @@ def dibujar_marco_cryonix(pantalla, ahora):
     pantalla.blit(barra, (0, 0))
     return botones, pygame.Rect(0, 0, max(0, W-126), alto)
 
+def dibujar_hacker_overlay(surface, hacker, fuente, ahora):
+    """Panel decorativo del Hacker Mode; no captura entradas ni controla el escritorio."""
+    if not hacker.active:
+        return
+    w, h = surface.get_size()
+    panel = pygame.Rect(14, h - 112, min(390, w - 28), 92)
+    capa = pygame.Surface(panel.size, pygame.SRCALPHA)
+    pygame.draw.rect(capa, (5, 4, 18, 232), capa.get_rect(), border_radius=9)
+    pygame.draw.rect(capa, (190, 55, 255, 245), capa.get_rect(), 2, border_radius=9)
+    pygame.draw.line(capa, (0, 235, 255, 210), (10, 27), (panel.w - 10, 27), 1)
+    title = fuente.render("CRYONIX // HOSTILE TAKEOVER", True, (230, 145, 255))
+    capa.blit(title, (11, 7))
+    remaining = max(0, int(hacker.remaining(ahora)))
+    timer = f"SESSION {remaining//3600:02d}:{(remaining%3600)//60:02d}:{remaining%60:02d}"
+    capa.blit(fuente.render(timer, True, (0, 235, 255)), (11, 34))
+    capa.blit(fuente.render(hacker.message[:42], True, (245, 225, 255)), (11, 61))
+    surface.blit(capa, panel.topleft)
+
+
 def main():
     pygame.init()
     tam = (1100, 700)
@@ -643,6 +663,8 @@ def main():
         window_modes.set_clickthrough(True)
     memoria = MemoryManager(test_data / "memory.json")
     hostile = HostileTakeover(test_data / "hostile_state.json")
+    hacker = HackerMode()
+    hacker_font = pygame.font.SysFont("consolas,monospace", 13, bold=True)
     personalidad = PersonalityEngine()
     reacciones = ReactionManager(memoria)
     comportamientos = BehaviorManager(
@@ -692,6 +714,11 @@ def main():
         evento, _ = comportamientos.update(tiempo_comportamiento)
         if evento and evento != glitches.event_id:
             duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
+            if evento == "frame_skip" and not hacker.active and hacker.roll(tiempo_comportamiento):
+                aviso_travesura = "FRAME SKIP // ANOMALÍA: HOSTILE TAKEOVER ACTIVADO"
+                aviso_hasta = ahora + 5.0
+                dialogos.ultima = "Oh. Ese fotograma abrió algo que no debía. Qué interesante."
+                dialogos.hasta = ahora + 5.0
             glitches.start(evento, tiempo_comportamiento, duracion)
             personalidad.react_to_glitch()
             if ajustes.get('dialogues_enabled', True):
@@ -738,12 +765,27 @@ def main():
                     comportamientos.active_until = tiempo_comportamiento + duration
                     comportamientos.last_event_at[event_id] = tiempo_comportamiento
                     glitches.start(event_id, tiempo_comportamiento, duration)
+                    if event_id == "frame_skip" and not hacker.active and hacker.roll(tiempo_comportamiento):
+                        aviso_travesura = "FRAME SKIP MANUAL // HOSTILE TAKEOVER ACTIVADO"
+                        aviso_hasta = ahora + 5.0
+                        dialogos.ultima = "¿PROBASTE EL FRAME SKIP? JA. MALA SUERTE."
+                        dialogos.hasta = ahora + 5.0
                     personalidad.react_to_glitch()
                     if ajustes.get("dialogues_enabled", True):
                         dialogos.ultima = reacciones.choose(event_id)
                         dialogos.hasta = ahora + 4.8
                     aviso_travesura = f"TEST LAB // {event_id.upper()}"
                     aviso_hasta = ahora + 2.2
+                elif action and action[0] == "test_hacker":
+                    hacker.force_activate(tiempo_comportamiento)
+                    aviso_travesura = "HACKER MODE // ACTIVACIÓN DE PRUEBA"
+                    aviso_hasta = ahora + 4.0
+                    dialogos.ultima = "ACCESO CONCEDIDO. TRANQUILO, SOLO ESTOY MOLESTANDO."
+                    dialogos.hasta = ahora + 5.0
+                elif action and action[0] == "stop_hacker":
+                    hacker.stop()
+                    aviso_travesura = "HOSTILE TAKEOVER // DETENIDO POR EL USUARIO"
+                    aviso_hasta = ahora + 3.5
                 elif action and action[0] == "visual_break":
                     caos.romper(ahora)
                     aviso_travesura = "TEST LAB // ROTURA DEL OJO"
@@ -1001,7 +1043,9 @@ def main():
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
             notification_overlay.hide()
+        hacker.update(tiempo_comportamiento)
         menu.draw(pantalla)
+        dibujar_hacker_overlay(pantalla, hacker, hacker_font, tiempo_comportamiento)
         if ahora < hostile_prank_until:
             # Cursor falso: la broma es visual; el puntero real nunca se mueve.
             px, py = pygame.mouse.get_pos()
