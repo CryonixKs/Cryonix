@@ -5,6 +5,13 @@ Teclas:  C cámara   R romper el ojo   G nivel de glitch   V vista previa   ESPA
 import math, random, sys, threading, time
 import pygame
 
+from behavior.behavior_manager import BehaviorManager, EVENTS
+from glitches.glitch_manager import GlitchManager
+from memory.memory_manager import MemoryManager
+from personality.personality_engine import PersonalityEngine
+from reactions.reaction_manager import ReactionManager
+from settings.settings_manager import SettingsManager
+
 R = random.uniform
 TAU = math.tau
 
@@ -482,6 +489,20 @@ def main():
     ojo, cam, reloj = Escena(*tam), Camara(), pygame.time.Clock()
     ui = pygame.font.SysFont("consolas,monospace", 18)
     dialogos = Dialogos()
+
+    # Sistemas externos: el ojo sigue siendo el motor visual principal.
+    ajustes = SettingsManager()
+    memoria = MemoryManager()
+    personalidad = PersonalityEngine()
+    reacciones = ReactionManager(memoria)
+    comportamientos = BehaviorManager(
+        level=ajustes.get("mischief_level", 1),
+        frequency=ajustes.get("glitch_frequency", 1.0),
+        enabled=ajustes.get("unexpected_behaviors", True),
+        memory=memoria,
+    )
+    glitches = GlitchManager()
+    aviso_travesura, aviso_hasta = "", 0.0
     preguntar, completa, ver = True, False, True
     nivel = 1          # 0 suave, 1 normal, 2 intenso
     caos = Caos(*tam)
@@ -498,6 +519,18 @@ def main():
     while True:
         ahora = time.time()
         dt, antes = min(.1, ahora - antes), ahora
+        tiempo_comportamiento = time.monotonic()
+        personalidad.update(dt, idle=quieto > 0.7 if 'quieto' in locals() else False)
+        evento, _ = comportamientos.update(tiempo_comportamiento)
+        if evento and evento != glitches.event_id:
+            duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
+            glitches.start(evento, tiempo_comportamiento, duracion)
+            personalidad.react_to_glitch()
+            if ajustes.get('dialogues_enabled', True):
+                dialogos.ultima = reacciones.choose(evento)
+                dialogos.hasta = ahora + 4.8
+                dialogos.siguiente = ahora + random.uniform(15, 22)
+        glitches.update(tiempo_comportamiento)
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
                 cam.apagar(); pygame.quit(); return
@@ -514,6 +547,12 @@ def main():
                     caos.romper(ahora)
                 elif ev.key == pygame.K_g:
                     nivel = (nivel + 1) % 3
+                elif ev.key == pygame.K_m:
+                    nuevo_nivel = (comportamientos.level + 1) % 5
+                    comportamientos.set_level(nuevo_nivel)
+                    ajustes.set("mischief_level", nuevo_nivel)
+                    aviso_travesura = f"NIVEL DE TRAVESURA: {nuevo_nivel}/4"
+                    aviso_hasta = ahora + 2.5
                 elif ev.key == pygame.K_v:
                     ver = not ver
                 elif ev.key == pygame.K_SPACE:
@@ -548,6 +587,9 @@ def main():
             f = (ahora - ini) / .24
             if 0 <= f <= 1: abre = min(abre, max(.03, abs(1 - 2*f)**1.5))
         parpadeos = [i for i in parpadeos if ahora - i < .3]
+        salto_parpadeo = glitches.blink_override(tiempo_comportamiento)
+        if salto_parpadeo is not None:
+            abre = salto_parpadeo
 
         # pupila: se dilata al acercarte (cara) o al llevar el cursor al centro
         if cam.activa and ahora - cam.visto < 1.5 and cam.caja:
@@ -562,7 +604,8 @@ def main():
         if abre < .15 and not roto: ojo.romper()
         roto = abre < .15
         ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
-        ojo.dibujar(pantalla, limitar(mx), limitar(my), abre, pupila, quieto, ahora % 1000, dt)
+        gx, gy = glitches.pupil_offset(tiempo_comportamiento)
+        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, pupila, quieto, ahora % 1000, dt)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
@@ -571,10 +614,12 @@ def main():
         caos.rotura(pantalla, ahora)
         glitch(pantalla, pico if rafaga else base)
         caos.lag(pantalla, ahora)
+        glitches.dibujar_suelto(pantalla, ojo, tiempo_comportamiento)
 
         if ver: vista_previa(pantalla, cam, ui)
 
-        if preguntar: msg = "¿Permitir usar tu cámara?  S = sí   N = no (sigo el cursor)"
+        if ahora < aviso_hasta: msg = aviso_travesura
+        elif preguntar: msg = "¿Permitir usar tu cámara?  S = sí   N = no (sigo el cursor)"
         elif cam.error: msg = cam.error + ". Sigo tu cursor."
         elif cam.activa: msg = "Te estoy mirando  (C apaga la cámara)" if ahora - cam.visto < 1.5 else "Buscando tu cara... sigo el cursor"
         else: msg = "Sigo tu cursor  (C enciende la cámara)"
