@@ -77,35 +77,50 @@ class VoiceEngine:
 
     def _worker(self) -> None:
         try:
+            import time
             import pyttsx3
+
             engine = pyttsx3.init()
             self._choose_voice(engine)
             engine.setProperty("rate", self.rate)
             engine.setProperty("volume", self.volume)
+            # Bucle externo persistente: evita reiniciar runAndWait() por cada frase.
+            engine.startLoop(False)
             self.available = True
         except Exception as exc:
             self.error = str(exc)
             self.available = False
             self._ready.set()
             return
+
         self._ready.set()
-        while True:
-            command, payload = self._queue.get()
-            if command == "quit":
+        hablando = False
+        try:
+            while True:
                 try:
-                    engine.stop()
-                except Exception:
+                    command, payload = self._queue.get(timeout=0.015)
+                    if command == "quit":
+                        break
+                    if command == "stop":
+                        engine.stop()
+                        hablando = False
+                    elif command == "speak" and self.enabled:
+                        engine.stop()
+                        engine.say(payload)
+                        hablando = True
+                except queue.Empty:
                     pass
-                break
-            if command == "stop":
-                try:
-                    engine.stop()
-                except Exception:
-                    pass
-                continue
-            if command == "speak" and self.enabled:
-                try:
-                    engine.say(payload)
-                    engine.runAndWait()
-                except Exception as exc:
-                    self.error = str(exc)
+
+                # Bombea los eventos de SAPI continuamente, incluso entre frases.
+                engine.iterate()
+                if hablando and not engine.isBusy():
+                    hablando = False
+        except Exception as exc:
+            self.error = str(exc)
+            self.available = False
+        finally:
+            try:
+                engine.stop()
+                engine.endLoop()
+            except Exception:
+                pass
