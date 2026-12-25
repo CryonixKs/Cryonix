@@ -141,24 +141,27 @@ class Dialogos:
         pantalla.blit(panel, (x, y))
 
 
-def dibujar_visualizer_spotify(pantalla, ojo, nivel):
-    """Halo de amplitud: las barras responden al pico real de la sesión Spotify."""
+def dibujar_visualizer_spotify(pantalla, ojo, nivel, tiempo=0.0):
+    """Barras radiales con respuesta visible al pico real de la sesión Spotify."""
     nivel = max(0.0, min(1.0, float(nivel)))
     if nivel < 0.008:
         return
     cx, cy = ojo.c
     base = ojo.r * 1.13
-    fuerza = min(1.0, nivel * 2.8)
-    cantidad = 48
+    fuerza = min(1.0, nivel * 2.4)
+    cantidad = 64
+    # Un aro tenue mantiene la forma incluso entre golpes de audio.
+    pygame.draw.circle(pantalla, (48, 20, 105), (int(cx), int(cy)), int(base + 5), 1)
     for i in range(cantidad):
         angulo = (i / cantidad) * math.tau
-        forma = 0.72 + 0.28 * abs(math.sin(angulo * 6.0))
-        largo = 2.0 + fuerza * (7.0 + 15.0 * forma)
+        forma = 0.62 + 0.38 * abs(math.sin(angulo * 5.0 + tiempo * 1.8))
+        largo = 3.0 + fuerza * (11.0 + 29.0 * forma)
         inicio = (int(cx + math.cos(angulo) * base), int(cy + math.sin(angulo) * base))
         fin = (int(cx + math.cos(angulo) * (base + largo)),
                int(cy + math.sin(angulo) * (base + largo)))
-        color = (0, 225, 255) if i % 3 else (205, 75, 255)
-        pygame.draw.line(pantalla, color, inicio, fin, 2 if fuerza > 0.28 else 1)
+        color = (0, 235, 255) if i % 4 else (210, 75, 255)
+        grosor = 2 if fuerza > 0.24 else 1
+        pygame.draw.line(pantalla, color, inicio, fin, grosor)
 
 
 def limitar(n): return max(-1.0, min(1.0, n))
@@ -301,7 +304,7 @@ class Escena:
     def estrella(self, sup, c, tam, color):
         pygame.draw.polygon(sup, color, [polar(c, tam if i % 2 == 0 else tam*.18, i*TAU/8) for i in range(8)])
 
-    def dibujar(self, pantalla, mx, my, abre, pupila, quieto, t, dt):
+    def dibujar(self, pantalla, mx, my, abre, pupila, quieto, t, dt, audio_level=0.0):
         W, H, r, p = self.W, self.H, self.r, self.p
         cx, cy = self.c
         pantalla.fill((2,0,12))
@@ -323,7 +326,9 @@ class Escena:
             pantalla.blit(azar.choice(self.textos), (azar.randrange(W), azar.randrange(H)))
 
         ix, iy = cx + mx*r*.42, cy + my*r*.24      # centro del iris
-        ri, rp = r*.66, r*.66*pupila
+        reaccion = max(0.0, min(1.0, float(audio_level)))
+        expansion = 1.0 + reaccion * 0.10          # el iris se dilata con la música
+        ri, rp = r*.66*expansion, r*.66*expansion*pupila
         pantalla.blit(self.trama, (0,0), special_flags=pygame.BLEND_RGB_MULT)   # puntos solo en el fondo
         def borde(signo, alto):
             return [(cx + k*r*1.5, cy + signo*alto*r*(1 - k*k)**.9*abre) for k in (i/40 - 1 for i in range(81))]
@@ -337,6 +342,10 @@ class Escena:
         for dx, col in ((-r*.022, (0,255,255)), (r*.022, (255,20,120))):     # doble halo de color
             pygame.draw.circle(capa, col, (ix+dx, iy), ri*1.07)
         pygame.draw.circle(capa, (6,0,45), c, ri*1.06)
+        if reaccion > 0.015:
+            brillo = int(55 + reaccion * 150)
+            pygame.draw.circle(capa, (0, 220, 255, brillo), c, int(ri * (1.12 + reaccion * 0.05)), max(2, int(r * 0.018)))
+            pygame.draw.circle(capa, (205, 65, 255, int(brillo * 0.72)), c, int(ri * 1.19), max(1, int(r * 0.009)))
         tonos = ((14,0,110), (80,20,230), (30,90,255), (60,230,255), (235,255,255))
         for i in range(48, 0, -1):                       # degradado violeta, azul y cian
             k = i/48
@@ -931,8 +940,8 @@ def main():
         # La pupila y el halo responden al pico REAL de la sesión de Spotify.
         nivel_spotify = spotify_state.get("audio_level", 0.0) if spotify_state["playing"] else 0.0
         pulso_musical = 0.16 * min(1.0, nivel_spotify * 2.8)
-        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt)
-        dibujar_visualizer_spotify(pantalla, ojo, nivel_spotify)
+        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt, nivel_spotify)
+        dibujar_visualizer_spotify(pantalla, ojo, nivel_spotify, ahora / 1000.0)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
