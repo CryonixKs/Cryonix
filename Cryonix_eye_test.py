@@ -1216,6 +1216,9 @@ def main():
                 if ahora >= notificacion_siguiente:
                     mensaje = dialogos.language_glitch.apply(random.choice(dialogos.frases))
                     notification_overlay.show(mensaje, 5.5)
+                    # Las burbujas también se narran cuando Cryonix está fuera de foco.
+                    if ajustes.get("voice_enabled", False):
+                        voz.speak(mensaje)
                     notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
             else:
                 notification_overlay.hide()
