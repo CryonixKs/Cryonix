@@ -20,6 +20,10 @@ REACTIONS: dict[str, tuple[str, ...]] = {
         "LLEGUÉ TARDE A MI PROPIA EXPRESIÓN.", "UN MOMENTO... YA PASÓ.",
         "ESO DEBIÓ OCURRIR ANTES."
     ),
+    "stare": (
+        "NO ESTOY MIRANDO NADA. ESTOY PENSANDO.", "¿POR QUÉ DEJÉ DE SEGUIRTE?",
+        "QUÉDATE AHÍ. ...NO, ESPERA.", "AHORA TE TOCA SENTIRTE OBSERVADO."
+    ),
 }
 
 
