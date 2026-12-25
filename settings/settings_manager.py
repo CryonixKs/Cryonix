@@ -11,6 +11,7 @@ DEFAULTS: dict[str, Any] = {
     "glitch_frequency": 1.0,
     "dialogues_enabled": True,
     "camera_enabled": False,
+    "spotify_enabled": True,
     "visual_glitch_level": 1,
     "event_frame_skip": True,
     "event_iris_escape": True,
