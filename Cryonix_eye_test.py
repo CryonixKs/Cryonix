@@ -810,7 +810,7 @@ def main():
             prox_app_prank = ahora + (random.uniform(22, 38) if hacker.active else random.uniform(45, 85))
         if evento and evento != glitches.event_id:
             duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
-            if evento == "frame_skip" and not hacker.active and hacker.roll(tiempo_comportamiento):
+            if evento == "frame_skip" and nivel_actual >= 4 and not hacker.active and hacker.roll(tiempo_comportamiento):
                 aviso_travesura = "FRAME SKIP // ANOMALÍA: HOSTILE TAKEOVER ACTIVADO"
                 aviso_hasta = ahora + 5.0
                 dialogos.ultima = "Oh. Ese fotograma abrió algo que no debía. Qué interesante."
@@ -861,7 +861,7 @@ def main():
                     comportamientos.active_until = tiempo_comportamiento + duration
                     comportamientos.last_event_at[event_id] = tiempo_comportamiento
                     glitches.start(event_id, tiempo_comportamiento, duration)
-                    if event_id == "frame_skip" and not hacker.active and hacker.roll(tiempo_comportamiento):
+                    if event_id == "frame_skip" and int(ajustes.get("mischief_level", 1)) >= 4 and not hacker.active and hacker.roll(tiempo_comportamiento):
                         aviso_travesura = "FRAME SKIP MANUAL // HOSTILE TAKEOVER ACTIVADO"
                         aviso_hasta = ahora + 5.0
                         dialogos.ultima = "¿PROBASTE EL FRAME SKIP? JA. MALA SUERTE."
@@ -882,11 +882,19 @@ def main():
                     aviso_travesura = "ABSOLUTE CHAOS // PUEDE INTERRUMPIR/CERRAR APPS Y PERDER CAMBIOS SIN GUARDAR"
                     aviso_hasta = ahora + 8.0
                 elif action and action[0] == "test_hacker":
-                    hacker.force_activate(tiempo_comportamiento)
-                    aviso_travesura = "HACKER MODE // ACTIVACIÓN DE PRUEBA"
-                    aviso_hasta = ahora + 4.0
-                    dialogos.ultima = "ACCESO CONCEDIDO. TRANQUILO, SOLO ESTOY MOLESTANDO."
-                    dialogos.hasta = ahora + 5.0
+                    # La prueba simula un Frame Skip, pero respeta ambos requisitos:
+                    # nivel 4 y probabilidad real del 30%.
+                    if int(ajustes.get("mischief_level", 1)) < 4:
+                        aviso_travesura = "HACKER MODE // REQUIERE NIVEL DE TRAVESURA 4"
+                    elif hacker.active:
+                        aviso_travesura = "HACKER MODE // YA ESTÁ ACTIVO"
+                    elif hacker.roll(tiempo_comportamiento):
+                        aviso_travesura = "HACKER MODE // FRAME SKIP + NIVEL 4 // ACTIVADO"
+                        dialogos.ultima = "ACCESO CONCEDIDO. TRANQUILO, SOLO ESTOY MOLESTANDO."
+                        dialogos.hasta = ahora + 5.0
+                    else:
+                        aviso_travesura = "HACKER MODE // FRAME SKIP DETECTADO, SIN ACTIVACIÓN"
+                    aviso_hasta = ahora + 4.5
                 elif action and action[0] == "stop_hacker":
                     hacker.stop()
                     aviso_travesura = "HOSTILE TAKEOVER // DETENIDO POR EL USUARIO"
