@@ -6,6 +6,7 @@ import math, random, sys, threading, time
 from pathlib import Path
 import pygame
 
+from tema_vigilia import TemaVigilia
 from behavior.behavior_manager import BehaviorManager
 from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
@@ -765,6 +766,7 @@ def main():
     if not preguntar:
         cam.encender()
     caos = Caos(*tam)
+    vigilia, tema_activo = TemaVigilia(), True     # T cambia de tema, X animación
     antes = time.time()
     ultimo_msg, desde = '', 0
     mx = my = 0.0
@@ -1028,6 +1030,12 @@ def main():
                     else:
                         cam.encender()
                         ajustes.set("camera_enabled", True)
+                elif ev.key == pygame.K_t:
+                    tema_activo = not tema_activo
+                    aviso_travesura = "TEMA // VIGILIA" if tema_activo else "TEMA // ORIGINAL"
+                    aviso_hasta = ahora + 2.5
+                elif ev.key == pygame.K_x and tema_activo:
+                    vigilia.despertar(ahora)
                 elif ev.key == pygame.K_r:
                     caos.romper(ahora)
                 elif ev.key == pygame.K_g:
@@ -1168,17 +1176,28 @@ def main():
         # La pupila y el halo responden al pico REAL de la sesión de Spotify.
         nivel_spotify = spotify_state.get("audio_level", 0.0) if spotify_state["playing"] else 0.0
         pulso_musical = 0.16 * min(1.0, nivel_spotify * 2.8)
-        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt, nivel_spotify, hacker.active)
-        dibujar_visualizer_spotify(pantalla, ojo, nivel_spotify, ahora / 1000.0)
+        if tema_activo:
+            ojo.trozos.clear()
+            vigilia.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
+        else:
+            ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), quieto, ahora % 1000, dt, nivel_spotify, hacker.active)
+            dibujar_visualizer_spotify(pantalla, ojo, nivel_spotify, ahora / 1000.0)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
         rafaga = ahora < fin_glitch
         base, pico = ((.02,.3), (.04,.6), (.2,1.0))[nivel]
-        caos.rotura(pantalla, ahora)
-        glitch(pantalla, pico if rafaga else base)
-        caos.lag(pantalla, ahora)
-        if glitches.event_id == "iris_escape":
+        if tema_activo:
+            # En VIGILIA el glitch es sutil para no perder el realismo (R sigue rompiendo el ojo).
+            caos.prox_rotura = ahora + 10
+            caos.rotura(pantalla, ahora)
+            if rafaga:
+                glitch(pantalla, pico * .25)
+        else:
+            caos.rotura(pantalla, ahora)
+            glitch(pantalla, pico if rafaga else base)
+            caos.lag(pantalla, ahora)
+        if glitches.event_id == "iris_escape" and not tema_activo:
             progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
             ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
