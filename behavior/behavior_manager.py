@@ -16,11 +16,13 @@ EVENTS = {
 class BehaviorManager:
     """Selecciona eventos por oportunidades, nunca una probabilidad por fotograma."""
 
-    def __init__(self, level: int = 1, frequency: float = 1.0, enabled: bool = True, memory=None):
+    def __init__(self, level: int = 1, frequency: float = 1.0, enabled: bool = True,
+                 memory=None, enabled_events: dict[str, bool] | None = None):
         self.level = max(0, min(4, int(level)))
         self.frequency = max(0.1, min(3.0, float(frequency)))
         self.enabled = bool(enabled)
         self.memory = memory
+        self.enabled_events = dict(enabled_events or {event_id: True for event_id in EVENTS})
         self.next_check = time.monotonic() + random.uniform(7, 14)
         self.last_event_at: dict[str, float] = {}
         self.active_event: str | None = None
@@ -41,6 +43,8 @@ class BehaviorManager:
         self.next_check = now + random.uniform(9, 18) / self.frequency
         eligible = []
         for event_id, cfg in EVENTS.items():
+            if not self.enabled_events.get(event_id, True):
+                continue
             if self.level < cfg["min_level"]:
                 continue
             if now - self.last_event_at.get(event_id, 0.0) < cfg["cooldown"]:
