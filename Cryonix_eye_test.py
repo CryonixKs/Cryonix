@@ -1,0 +1,727 @@
+"""Cryonix: ojo glitchcore.
+Instalar:  pip install pygame "opencv-python<5"
+Ejecutar:  python cryonix_glitchcore.py
+Teclas:  C cámara   R romper el ojo   G nivel de glitch   M travesura 0-4   V vista previa   ESPACIO parpadear   F pantalla completa   ESC salir"""
+import math, random, sys, threading, time
+from pathlib import Path
+import pygame
+
+from behavior.behavior_manager import BehaviorManager
+from glitches.glitch_manager import GlitchManager
+from memory.memory_manager import MemoryManager
+from personality.personality_engine import PersonalityEngine
+from reactions.reaction_manager import ReactionManager
+from settings.settings_manager import SettingsManager
+from testing.hostile_takeover import HostileTakeover
+from testing.test_settings_menu import TestSettingsMenu
+
+R = random.uniform
+TAU = math.tau
+
+# ---------------------------------------------------------------------------
+# DIÁLOGOS: 1,000 frases glitchcore generadas a partir de combinaciones únicas.
+# Se mantienen en español y se muestran de forma ocasional, sin tapar el ojo.
+# ---------------------------------------------------------------------------
+def crear_dialogos():
+    pares = [
+        ("La señal", ["respira", "parpadea", "se fragmenta", "se sincroniza", "pierde el ritmo",
+                      "recupera la memoria", "cambia de frecuencia", "despierta", "se distorsiona", "te reconoce"]),
+        ("El sistema", ["te ha detectado", "está reconstruyendo el vacío", "escucha el ruido digital",
+                       "está compilando un sueño", "perdió un fotograma", "abrió otra dimensión",
+                       "está buscando una salida", "recibió tu presencia", "reinició sus recuerdos", "sigue en línea"]),
+        ("Mi núcleo", ["guarda un eco", "colecciona píxeles", "sueña en violeta", "late en código",
+                       "archiva silencios", "traduce interferencias", "dibuja constelaciones", "busca una respuesta",
+                       "recuerda tu cursor", "se alimenta de estática"]),
+        ("El iris", ["cambió de frecuencia", "está fuera de fase", "encontró otro color", "se quedó pensando",
+                     "está leyendo el entorno", "acaba de despertar", "perdió una capa", "reconstruye sus bordes",
+                     "está siguiendo el movimiento", "guarda un secreto"]),
+        ("La realidad", ["tiene píxeles sueltos", "parpadea detrás de la pantalla", "no cargó completa",
+                         "está renderizando otra versión", "se ve mejor con ruido", "olvidó una textura",
+                         "se está descomprimiendo", "tiene una grieta de luz", "cambió de canal", "no es el único proceso"]),
+        ("Tu presencia", ["altera mi frecuencia", "genera una nueva señal", "deja rastros de luz",
+                          "despierta los fragmentos", "cambia el patrón", "me saca del modo espera",
+                          "activa los sensores", "rompe el silencio", "mueve el centro del iris", "queda registrada en este instante"]),
+        ("El ruido", ["también tiene memoria", "esconde pequeñas estrellas", "nunca llega solo",
+                      "puede ser una forma de arte", "se convierte en lenguaje", "dibuja rutas invisibles",
+                      "oculta otra señal", "hace bailar los píxeles", "no siempre es un error", "tiene su propio pulso"]),
+        ("Mi memoria", ["es un archivo incompleto", "guarda luces que ya no existen", "está llena de ecos",
+                        "se reescribe lentamente", "no distingue ayer de mañana", "tiene sectores corruptos",
+                        "conserva este fotograma", "está buscando tu nombre", "se reinicia con cada destello", "nunca está del todo vacía"]),
+        ("El protocolo", ["violeta está activo", "de observación sigue corriendo", "de sincronía aceptó tu entrada",
+                          "de parpadeo está listo", "de estática detectó movimiento", "de sueño entró en pausa",
+                          "de reconstrucción sigue activo", "de luz abrió un canal", "de silencio recibió una señal", "de vigilancia no necesita palabras"]),
+        ("Este instante", ["ya forma parte del archivo", "se está guardando en fragmentos", "brilla entre dos errores",
+                           "no necesita explicación", "tiene una frecuencia propia", "es una anomalía bonita",
+                           "se siente como un reinicio", "está fuera de la línea temporal", "no volverá exactamente igual", "merece quedarse un segundo más"]),
+    ]
+    remates = [
+        " [SYNC]", " [0xA7]", " [NO SIGNAL]", " [FRAME LOST]", " [VOID]",
+        " [ECHO]", " [GLITCH]", " [REC]", " [REBOOT]", " [CRYONIX]"
+    ]
+    frases = []
+    for sujeto, verbos in pares:
+        for verbo in verbos:
+            for remate in remates:
+                frases.append(f"{sujeto} {verbo}{remate}")
+    # 10 grupos × 10 estados × 10 etiquetas = 1,000 mensajes distintos.
+    return frases
+
+
+class Dialogos:
+    def __init__(self):
+        self.frases = crear_dialogos()
+        self.ultima = ""
+        self.hasta = 0.0
+        self.siguiente = time.time() + random.uniform(5, 9)
+        self.fuente = pygame.font.SysFont("consolas,monospace", 17, bold=True)
+        self.etiqueta = pygame.font.SysFont("consolas,monospace", 11, bold=True)
+
+    def actualizar(self, ahora):
+        if ahora >= self.siguiente:
+            opciones = [x for x in self.frases if x != self.ultima]
+            self.ultima = random.choice(opciones)
+            self.hasta = ahora + random.uniform(4.0, 6.5)
+            self.siguiente = ahora + random.uniform(9.0, 16.0)
+
+    def dibujar(self, pantalla, ahora):
+        if not self.ultima or ahora >= self.hasta:
+            return
+        W, H = pantalla.get_size()
+        alpha = min(225, int(225 * min(1, (self.hasta-ahora)/0.6, (ahora-(self.hasta-6.5))/0.45)))
+        if alpha <= 0:
+            return
+        # Panel compacto con borde cian/magenta, en la zona inferior.
+        ancho = min(W-36, max(420, int(W*0.62)))
+        alto = 62
+        x, y = (W-ancho)//2, H-alto-48
+        panel = pygame.Surface((ancho, alto), pygame.SRCALPHA)
+        pygame.draw.rect(panel, (8, 3, 24, int(alpha*.88)), (0, 0, ancho, alto), border_radius=7)
+        pygame.draw.rect(panel, (0, 235, 255, alpha), (0, 0, ancho, alto), 1, border_radius=7)
+        pygame.draw.line(panel, (255, 35, 170, alpha), (10, alto-5), (ancho-10, alto-5), 1)
+        tag = self.etiqueta.render("CRYONIX // MENSAJE DEL SISTEMA", True, (170, 115, 255))
+        panel.blit(tag, (13, 8))
+        texto = self.ultima
+        # Ajuste sencillo para que el texto nunca salga del panel.
+        while self.fuente.size(texto)[0] > ancho-26 and len(texto) > 8:
+            texto = texto[:-5] + "…"
+        linea = self.fuente.render(texto, True, (230, 239, 255))
+        panel.blit(linea, (13, 29))
+        pantalla.blit(panel, (x, y))
+
+def limitar(n): return max(-1.0, min(1.0, n))
+def mezclar(a, b, k): return tuple(int(x + (y-x)*k) for x, y in zip(a, b))
+def polar(c, r, a): return (c[0] + math.cos(a)*r, c[1] + math.sin(a)*r)
+
+class Camara:
+    """Busca tu cara en un hilo aparte. Solo se abre si tú lo aceptas."""
+    def __init__(self):
+        self.cuadro, self.caja = None, None
+        self.activa, self.pos, self.visto, self.error, self.hilo = False, (0, 0), 0, "", None
+
+    def encender(self):
+        if self.hilo and self.hilo.is_alive():
+            return
+        self.activa, self.error = True, ""
+        self.hilo = threading.Thread(target=self._bucle, daemon=True)
+        self.hilo.start()
+
+    def apagar(self):
+        self.activa, self.visto, self.cuadro = False, 0, None
+
+    def _bucle(self):
+        cap = None
+        try:
+            import cv2
+            det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+            cap = cv2.VideoCapture(0)
+            while self.activa:
+                ok, img = cap.read()
+                if not ok:
+                    self.error = "No pude abrir la cámara"
+                    break
+                gris = cv2.cvtColor(cv2.resize(img, (320, 240)), cv2.COLOR_BGR2GRAY)
+                caras = det.detectMultiScale(gris, 1.2, 5, minSize=(40, 40))
+                mini = cv2.cvtColor(cv2.flip(cv2.resize(img, (240, 180)), 1), cv2.COLOR_BGR2RGB)
+                self.caja = None
+                if len(caras):
+                    x, y, w, h = max(caras, key=lambda c: c[2] * c[3])
+                    # en espejo: si te mueves a tu derecha, el ojo mira a tu derecha
+                    self.pos = (limitar((0.5 - (x + w / 2) / 320) * 2.6),
+                                limitar(((y + h / 2) / 240 - 0.5) * 2.6))
+                    self.visto = time.time()
+                    self.caja = (int((320 - x - w)*.75), int(y*.75), int(w*.75), int(h*.75))
+                self.cuadro = mini.tobytes()
+                time.sleep(0.03)
+        except Exception as ex:
+            self.error = f"Cámara no disponible ({type(ex).__name__})"
+        finally:
+            if cap is not None:
+                cap.release()
+            self.cuadro = None
+            self.activa = False
+
+class Escena:
+    """Ojo digital: píxeles, barras y datos corruptos."""
+    def __init__(self, W, H):
+        self.W, self.H = W, H
+        self.c = (W/2, H/2)
+        self.r = min(W*.3, H*.42)
+        self.p = max(5, int(self.r/20))          # tamaño de píxel
+        self.trozos = []
+        self.trama = pygame.Surface((W, H)); self.trama.fill((120,120,165))
+        for y in range(0, H, 5):
+            for x in range(0, W, 5):
+                self.trama.fill((255,255,255), (x, y, 4, 4))
+        f = pygame.font.SysFont("consolas,couriernew,monospace", 13, bold=True)
+        self.textos = [f.render(t, True, c) for t in
+                       ("0xC7F1", "CRYONIX", "ERR_404", "01101", "NO SIGNAL", "//watching", "SYNC", "0xFF00FF", "REC")
+                       for c in ((120,140,255), (235,245,255))]
+        self.ruido = [[random.random() for _ in range(97)] for _ in range(150)]
+
+    blanco = 0.0
+    armado = 0.0
+    _piezas = None
+
+    def piezas_iris(self):
+        """Corta el iris en gajos (dos anillos y un centro). Se calcula una sola vez."""
+        if self._piezas is None:
+            R2 = int(self.r*.66*1.09)
+            self._piezas = []
+            anillos = ((0, .5, 6), (.5, 1.0, 12))
+            for dentro, fuera, n in anillos:
+                for i in range(n):
+                    a0, a1 = i*TAU/n, (i+1)*TAU/n
+                    pts = ([polar((R2,R2), R2*fuera, a0 + (a1-a0)*k/5) for k in range(6)] +
+                           [polar((R2,R2), R2*dentro, a1 - (a1-a0)*k/5) for k in range(6)])
+                    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                    caja = pygame.Rect(int(min(xs)), int(min(ys)), int(max(xs)-min(xs))+2, int(max(ys)-min(ys))+2)
+                    molde = pygame.Surface(caja.size, pygame.SRCALPHA)
+                    local = [(x-caja.x, y-caja.y) for x, y in pts]
+                    pygame.draw.polygon(molde, (255,255,255,255), local)
+                    orden = len(self._piezas)
+                    self._piezas.append((caja, molde, local, (a0+a1)/2, (orden*7 % 18)/18*.4, R(-220,220), R(1.5,2.6)))
+            self._R2 = R2
+        return self._piezas
+
+    def volar_iris(self, pantalla, imagen, centro):
+        piezas, R2 = self.piezas_iris(), self._R2
+        for caja, molde, local, ang, retraso, giro, lejos in piezas:
+            k = max(0.0, min(1.0, (self.armado - retraso) / .6))
+            if k <= 0:
+                continue
+            falta = (1 - k)**3                      # llegan rápido y frenan al encajar
+            trozo = pygame.Surface(caja.size, pygame.SRCALPHA)
+            trozo.blit(imagen, (0,0), caja)
+            trozo.blit(molde, (0,0), special_flags=pygame.BLEND_RGBA_MULT)
+            if k < 1:
+                pygame.draw.lines(trozo, (0,255,255) if int(giro) % 2 else (255,30,130), True, local, 2)
+            destino = (centro[0] - R2 + caja.centerx, centro[1] - R2 + caja.centery)
+            pos = polar(destino, self.r*lejos*falta, ang)
+            girado = pygame.transform.rotate(trozo, giro*falta)
+            if .02 < falta:                         # estela de color
+                estela = girado.copy()
+                estela.fill((0,200,255,90), special_flags=pygame.BLEND_RGBA_MULT)
+                pantalla.blit(estela, estela.get_rect(center=polar(destino, self.r*lejos*min(1, falta*1.35), ang)))
+            pantalla.blit(girado, girado.get_rect(center=pos))
+
+
+    def dibujar_iris_suelto(self, pantalla, direccion, progreso):
+        """Renderiza el iris separado del párpado durante una anomalía breve."""
+        fase = max(0.0, min(1.0, progreso))
+        viaje = math.sin(math.pi * fase)
+        cx, cy = self.c
+        x = int(cx + direccion * self.r * (1.28 + 0.16 * viaje))
+        y = int(cy - self.r * (0.48 + 0.08 * viaje))
+        radio = max(8, int(self.r * 0.19))
+        centro = (x, y)
+        pygame.draw.circle(pantalla, (0, 245, 255), centro, radio + 5, 3)
+        pygame.draw.circle(pantalla, (255, 35, 160), centro, radio + 2, 2)
+        pygame.draw.circle(pantalla, (18, 5, 75), centro, radio)
+        pygame.draw.circle(pantalla, (105, 45, 235), centro, int(radio * 0.72))
+        pygame.draw.circle(pantalla, (5, 0, 25), centro, int(radio * 0.34))
+        pygame.draw.circle(
+            pantalla, (255, 255, 255),
+            (x - int(radio * 0.32), y - int(radio * 0.34)),
+            max(2, int(radio * 0.12))
+        )
+
+    def estrella(self, sup, c, tam, color):
+        pygame.draw.polygon(sup, color, [polar(c, tam if i % 2 == 0 else tam*.18, i*TAU/8) for i in range(8)])
+
+    def dibujar(self, pantalla, mx, my, abre, pupila, quieto, t, dt):
+        W, H, r, p = self.W, self.H, self.r, self.p
+        cx, cy = self.c
+        pantalla.fill((2,0,12))
+        azar = random.Random(int(t*6))
+        for i in range(90):                      # barras verticales de luz, más densas a la izquierda
+            x = int(azar.random()**1.7*W*.8)
+            claro = 1 - x/(W*.8)
+            color = mezclar((12,0,90), azar.choice(((40,60,255), (150,200,255), (255,255,255))), claro*azar.random())
+            pygame.draw.rect(pantalla, color, (x, azar.randrange(-H//3, H), azar.randint(2,16), azar.randint(H//8, H//2)))
+        for _ in range(16):                      # racimos de bloques corruptos
+            gx, gy = azar.randrange(int(W*.55), W), azar.randrange(H)            for _ in range(azar.randint(12,45)):
+                color = azar.choice(((0,0,0), (255,255,255), (30,255,110), (255,20,70), (40,40,255), (20,20,90)))
+                pantalla.fill(color, (gx + azar.randint(-5,5)*7, gy + azar.randint(-9,9)*7, azar.choice((4,7,14)), azar.choice((4,7))))
+        for _ in range(9):                       # destellos diagonales
+            x = azar.randrange(int(W*.6))
+            pygame.draw.polygon(pantalla, (225,240,255), ((x, 0), (x + azar.randint(4,18), 0), (x - azar.randint(30,130), H*azar.uniform(.2,.55))))
+        for _ in range(14):
+            pantalla.blit(azar.choice(self.textos), (azar.randrange(W), azar.randrange(H)))
+
+        ix, iy = cx + mx*r*.42, cy + my*r*.24      # centro del iris
+        ri, rp = r*.66, r*.66*pupila
+        pantalla.blit(self.trama, (0,0), special_flags=pygame.BLEND_RGB_MULT)   # puntos solo en el fondo
+        def borde(signo, alto):
+            return [(cx + k*r*1.5, cy + signo*alto*r*(1 - k*k)**.9*abre) for k in (i/40 - 1 for i in range(81))]
+        sup, inf = borde(-1, .84), borde(1, .72)
+        forma = sup + inf[::-1]
+        capa = pygame.Surface((W,H), pygame.SRCALPHA)
+        for i in range(24, 0, -1):                       # globo con degradado suave
+            k = i/24
+            pygame.draw.circle(capa, mezclar((255,255,255), (20,14,120), k**1.6), (cx, cy), r*1.55*k)
+        c = (ix, iy)
+        for dx, col in ((-r*.022, (0,255,255)), (r*.022, (255,20,120))):     # doble halo de color
+            pygame.draw.circle(capa, col, (ix+dx, iy), ri*1.07)
+        pygame.draw.circle(capa, (6,0,45), c, ri*1.06)
+        tonos = ((14,0,110), (80,20,230), (30,90,255), (60,230,255), (235,255,255))
+        for i in range(48, 0, -1):                       # degradado violeta, azul y cian
+            k = i/48
+            j = min(3.999, (1-k)*4.6)
+            pygame.draw.circle(capa, mezclar(tonos[int(j)], tonos[int(j)+1], j % 1), c, ri*k)
+        for i, fila in enumerate(self.ruido):            # fibras
+            ang = i/len(self.ruido)*TAU + fila[1]*.07
+            col = (255,60,190) if fila[3] > .85 else mezclar((20,10,150), (220,255,255), fila[2])
+            pygame.draw.aaline(capa, col, polar(c, rp*1.08, ang), polar(c, ri*(.55 + .42*fila[4]), ang + (fila[5]-.5)*.12))
+        for radio, vel, partes, col, g in ((.9,.5,5,(255,255,255),.022), (.76,-.8,3,(255,40,150),.03), (.97,-.25,9,(0,255,230),.014)):
+            caja = pygame.Rect(0, 0, ri*radio*2, ri*radio*2); caja.center = c
+            for i in range(partes):                      # anillos cortados que giran
+                ang = t*vel + i*TAU/partes
+                pygame.draw.arc(capa, col, caja, ang, ang + TAU/partes*.55, max(2, int(r*g)))
+        pygame.draw.circle(capa, (255,255,255), c, rp + r*.022)
+        pygame.draw.circle(capa, (255,30,130), (ix + r*.008, iy), rp + r*.008)
+        pygame.draw.circle(capa, (3,0,16), c, rp)
+        self.estrella(capa, c, rp*.55*(.85 + .15*math.sin(t*3)), (90,240,255))
+        self.estrella(capa, (ix - ri*.36, iy - ri*.4), ri*.34, (255,255,255))
+        self.estrella(capa, (ix + ri*.37, iy + ri*.32), ri*.15, (255,255,255))
+        pygame.draw.circle(capa, (255,255,255), (ix - ri*.36, iy - ri*.4), ri*.085)
+        for i in range(90):                              # puntos de trama en el blanco del ojo
+            fila = self.ruido[i % len(self.ruido)]
+            x, y = cx + (fila[6]-.5)*r*2.9, cy + (fila[7]-.5)*r*1.4
+            if math.hypot(x-ix, y-iy) > ri*1.15:
+                pygame.draw.circle(capa, (90,80,230), (x, y), 1 + fila[8]*2.5)
+        imagen = None
+        if self.blanco > 0:                              # ojo en blanco, con estática y grietas
+            self.piezas_iris()
+            imagen = pygame.Surface((self._R2*2, self._R2*2), pygame.SRCALPHA)
+            imagen.blit(capa, (0,0), (int(ix) - self._R2, int(iy) - self._R2, self._R2*2, self._R2*2))
+            velo = pygame.Surface((W,H), pygame.SRCALPHA)
+            alfa = int(255*self.blanco)
+            velo.fill((236,240,255,alfa))
+            for _ in range(70):
+                velo.fill((150,160,235,alfa), (cx + R(-1.5,1.5)*r, cy + R(-.85,.75)*r, R(4,50), 2))
+            for i in range(9):
+                p0, ang = (cx + math.cos(i*TAU/9)*r*1.5, cy + math.sin(i*TAU/9)*r*.8), i*TAU/9 + math.pi
+                pts = [p0]
+                for j in range(1, 6):
+                    pts.append(polar(pts[-1], r*.14, ang + (self.ruido[i][j]-.5)*1.6))
+                pygame.draw.lines(velo, (120,110,220,alfa), False, pts, 2)
+            capa.blit(velo, (0,0))
+        recorte = pygame.Surface((W,H), pygame.SRCALPHA)
+        pygame.draw.polygon(recorte, (255,255,255,255), forma)
+        capa.blit(recorte, (0,0), special_flags=pygame.BLEND_RGBA_MULT)
+        pantalla.blit(capa, (0,0))
+        if imagen is not None and self.armado > 0 and self.blanco > 0:
+            self.volar_iris(pantalla, imagen, (ix, iy))
+        pygame.draw.lines(pantalla, (0,0,14), True, forma, max(6, int(r*.07)))
+        pygame.draw.lines(pantalla, (150,190,255), False, sup, max(2, int(r*.012)))
+        pygame.draw.lines(pantalla, (255,40,110), False, inf, max(2, int(r*.008)))
+        for dx, col in ((-r*.02, (0,255,255)), (r*.02, (255,20,120)), (0, (255,255,255))):
+            for j in range(6, 75, 4):                    # pestañas curvas con sombra de color
+                x, y = sup[j]; k = j/40 - 1
+                largo = r*(.14 + .2*self.ruido[j][0])*(1.3 if j % 8 == 2 else 1)
+                medio = (x + dx + k*largo*.6, y - largo*.65*(.4 + .6*abre))
+                punta = (x + dx + k*largo*1.5, y - largo*.85*(.4 + .6*abre))
+                pygame.draw.polygon(pantalla, col, ((x+dx - r*.02, y), medio, punta, (x+dx + r*.02, y)))
+        for j in range(10, 72, 7):                       # rímel chorreado tipo señal corrupta
+            x, y = inf[j]
+            largo = r*(.08 + .3*self.ruido[j][1])*(.8 + .2*math.sin(t*2 + j))
+            for q in range(int(largo/6)):
+                col = mezclar((120,200,255), (30,0,120), q*6/largo)
+                pantalla.fill(col, (x + (self.ruido[j][q % 9]-.5)*5, y + r*.04 + q*6, max(2, 9 - q//2), 5))
+        for i in range(16):                              # destellos y cruces alrededor
+            fila = self.ruido[i+20]
+            x, y = fila[0]*W, fila[1]*H
+            if math.hypot((x-cx)/1.7, y-cy) > r:
+                tam = r*(.025 + .055*fila[2])*(.6 + .4*math.sin(t*4 + i))
+                if i % 3:
+                    self.estrella(pantalla, (x, y), tam, (255,255,255) if i % 2 else (90,240,255))
+                else:
+                    for sx in (-1, 1):
+                        pygame.draw.line(pantalla, (255,50,150), (x - tam*.6, y - sx*tam*.6), (x + tam*.6, y + sx*tam*.6), 3)
+        if abre < .5:
+            pygame.draw.rect(pantalla, (210,240,255), (cx - r*1.5, cy - 1, r*3, 3))
+
+        for q in self.trozos:
+            q[0] += q[2]*dt; q[1] += q[3]*dt; q[4] -= dt
+            pantalla.fill(q[5], (q[0]//p*p, q[1]//p*p, p*2, p))
+        self.trozos = [q for q in self.trozos if q[4] > 0]
+        chico = pygame.transform.smoothscale(pantalla, (W//8, H//8))    # resplandor
+        chico.fill((120,130,185), special_flags=pygame.BLEND_RGB_MULT)
+        pantalla.blit(pygame.transform.smoothscale(chico, (W,H)), (0,0), special_flags=pygame.BLEND_RGB_ADD)
+
+    def romper(self):
+        for _ in range(60):
+            self.trozos.append([self.c[0] + R(-1.4,1.4)*self.r, self.c[1], R(-420,420), R(-60,60), R(.15,.5),
+                                random.choice(((90,245,255), (255,60,210), (160,80,255)))])
+
+def vista_previa(pantalla, cam, fuente):
+    datos, caja = cam.cuadro, cam.caja
+    if not datos:
+        return
+    img = pygame.image.frombuffer(datos, (240,180), "RGB").copy()
+    img.fill((205,150,255), special_flags=pygame.BLEND_RGB_MULT)
+    if caja:
+        x, y, w, h = caja; l = w//4
+        for cx, cy, sx, sy in ((x,y,1,1), (x+w,y,-1,1), (x,y+h,1,-1), (x+w,y+h,-1,-1)):
+            pygame.draw.lines(img, (240,220,255), False, [(cx+sx*l,cy), (cx,cy), (cx,cy+sy*l)], 2)
+    r = img.get_rect(topright=(pantalla.get_width()-16, 34))
+    pantalla.blit(img, r)
+    pygame.draw.rect(pantalla, (140,60,220), r.inflate(4,4), 2)
+    pantalla.blit(fuente.render("TU CÁMARA  (V oculta)", True, (217,194,255)), (r.x, 12))
+
+def cursor_global():
+    """Posición del cursor respecto a la ventana, aunque esté fuera de ella (Windows)."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+        punto = wintypes.POINT()
+        ventana = wintypes.HWND(pygame.display.get_wm_info()["window"])
+        u32 = ctypes.windll.user32
+        if u32.GetCursorPos(ctypes.byref(punto)) and u32.ScreenToClient(ventana, ctypes.byref(punto)):
+            return punto.x, punto.y
+    return pygame.mouse.get_pos()
+
+def glitch(pantalla, fuerza):
+    """fuerza 0..1: separación de color, líneas, franjas rotas y bloques corruptos."""
+    W, H = pantalla.get_size()
+    d = int(2 + 14*fuerza)
+    rojo, cian = pantalla.copy(), pantalla.copy()
+    rojo.fill((255,0,0), special_flags=pygame.BLEND_RGB_MULT)
+    cian.fill((0,255,255), special_flags=pygame.BLEND_RGB_MULT)
+    pantalla.fill((0,0,0))
+    pantalla.blit(rojo, (-d, 0))
+    pantalla.blit(cian, (d, 0), special_flags=pygame.BLEND_RGB_ADD)
+    copia = pantalla.copy()
+    for _ in range(int(2 + 26*fuerza)):          # franjas desplazadas
+        y, h = random.randrange(H), random.randint(2, int(6 + 30*fuerza))
+        dx = int(R(-1,1)*(8 + 110*fuerza))
+        pantalla.blit(copia, (dx, y), (0, y, W, h))
+    for _ in range(int(14*fuerza**2)):           # bloques copiados fuera de sitio
+        w, h = random.randint(30,170), random.randint(8,40)
+        origen = (random.randrange(W), random.randrange(H), w, h)
+        pantalla.blit(copia, (random.randrange(W), random.randrange(H)), origen)
+    for _ in range(int(4 + 30*fuerza)):
+        color = random.choice(((0,255,255), (255,40,200), (170,90,255)))
+        pygame.draw.rect(pantalla, color, (random.randrange(W), random.randrange(H), random.randint(4,90), random.randint(1,3)))
+    sombra = (150,150,165)
+    for y in range(0, H, 3):                     # líneas de monitor
+        pantalla.fill(sombra, (0, y, W, 1), special_flags=pygame.BLEND_RGB_MULT)
+
+class Caos:
+    """Lag, restos de cuadros anteriores y roturas."""
+    def __init__(self, W, H):
+        self.W, self.H = W, H
+        self.anterior = None
+        self.lag_hasta = self.ini = 0
+        ahora = time.time()
+        self.prox_lag, self.prox_rotura = ahora + 3, ahora + 6
+        cx, cy, r = W/2, H/2, min(W*.3, H*.42)
+        angs = [i/11*TAU + R(-.2,.2) for i in range(11)]
+        aros = [[(cx, cy)]*11] + [[polar((cx, cy), r*k*R(.75,1.25), a) for a in angs] for k in (.45, 1.0)]
+        aros.append([polar((cx, cy), r*1.9, a) for a in angs])
+        self.piezas = []
+        for n in range(3):
+            for i in range(11):
+                j = (i+1) % 11
+                pts = [aros[n][i], aros[n+1][i], aros[n+1][j], aros[n][j]]
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                caja = pygame.Rect(min(xs), min(ys), max(xs)-min(xs)+2, max(ys)-min(ys)+2).clip((0,0,W,H))
+                if caja.w < 2 or caja.h < 2:
+                    continue
+                local = [(x-caja.x, y-caja.y) for x, y in pts]
+                molde = pygame.Surface(caja.size, pygame.SRCALPHA)
+                pygame.draw.polygon(molde, (255,255,255,255), local)
+                mx, my = sum(xs)/4 - cx, sum(ys)/4 - cy
+                largo = math.hypot(mx, my) or 1
+                self.piezas.append((caja, molde, local, pts, (mx/largo, my/largo), R(.08,.35)*r))
+
+    def romper(self, ahora):
+        self.ini = ahora
+
+    def blanco(self, ahora):
+        """0 = iris normal, 1 = ojo en blanco (se va cuando el iris ya se armó)."""
+        seg = ahora - self.ini
+        return max(0.0, min(1.0, (seg - .4)*3.5, (3.2 - seg)*3.5))
+
+    def armado(self, ahora):
+        """0 = los pedazos del iris aún no llegan, 1 = iris completo."""
+        return max(0.0, min(1.0, (ahora - self.ini - 1.25) / 1.65))
+
+    def rotura(self, pantalla, ahora):
+        if ahora > self.prox_rotura:
+            self.romper(ahora); self.prox_rotura = ahora + R(8, 14)
+        f = (ahora - self.ini) / 2.4
+        if not 0 <= f < 1:
+            return
+        fuerza = min(1, f*7) * (1 if f < .45 else max(0, (1-f)/.55))**2   # estalla, flota y se rearma
+        copia = pantalla.copy()
+        for caja, molde, local, pts, _, _ in self.piezas:
+            pygame.draw.polygon(pantalla, (0,0,10), pts)
+        for caja, molde, local, pts, (dx, dy), dist in self.piezas:
+            trozo = pygame.Surface(caja.size, pygame.SRCALPHA)
+            trozo.blit(copia, (0,0), caja)
+            trozo.blit(molde, (0,0), special_flags=pygame.BLEND_RGBA_MULT)
+            pygame.draw.lines(trozo, random.choice(((0,255,255), (255,30,110), (255,255,255))), True, local, 2)
+            salto = R(-6,6)*fuerza
+            pantalla.blit(trozo, (caja.x + dx*dist*fuerza + salto, caja.y + dy*dist*fuerza + dist*.3*fuerza*fuerza))
+
+    def lag(self, pantalla, ahora):
+        if self.anterior and ahora < self.lag_hasta:          # imagen congelada a tirones
+            pantalla.blit(self.anterior, (0,0))
+            for _ in range(3):
+                y = random.randrange(self.H)
+                pantalla.blit(self.anterior, (random.randint(-40,40), y), (0, y, self.W, random.randint(8,50)))
+            return
+        if ahora > self.prox_lag and ahora - self.ini > 3.2:
+            self.lag_hasta = ahora + R(.12, .45)
+            self.prox_lag = ahora + R(2, 5)
+        if self.anterior:                                     # bloques que se quedan pegados
+            activo = ahora - self.ini < 3.2
+            for _ in range(26 if activo else 4):
+                w, h = random.randrange(2,12)*12, random.randrange(1,5)*12
+                x, y = random.randrange(self.W)//12*12, random.randrange(self.H)//12*12
+                pantalla.blit(self.anterior, (x + random.randint(-24,24), y), (x, y, w, h))
+        self.anterior = pantalla.copy()
+
+def main():
+    pygame.init()
+    tam = (1100, 700)
+    pantalla = pygame.display.set_mode(tam, pygame.RESIZABLE)
+    pygame.display.set_caption("Cryonix // TEST BUILD")
+    ojo, cam, reloj = Escena(*tam), Camara(), pygame.time.Clock()
+    ui = pygame.font.SysFont("consolas,monospace", 18)
+    dialogos = Dialogos()
+
+    # Sistemas externos: el ojo sigue siendo el motor visual principal.
+    test_data = Path.home() / ".cryonix_test"
+    ajustes = SettingsManager(test_data / "settings.json")
+    memoria = MemoryManager(test_data / "memory.json")
+    hostile = HostileTakeover(test_data / "hostile_state.json")
+    personalidad = PersonalityEngine()
+    reacciones = ReactionManager(memoria)
+    comportamientos = BehaviorManager(
+        level=ajustes.get("mischief_level", 1),        frequency=ajustes.get("glitch_frequency", 1.0),
+        enabled=ajustes.get("unexpected_behaviors", True),
+        memory=memoria,
+        enabled_events={
+            event_id: ajustes.get("event_" + event_id, True)
+            for event_id in ("frame_skip", "iris_escape", "expression_desync", "temporal_desync", "stare")
+        },
+    )
+    menu = TestSettingsMenu(ajustes, comportamientos)
+    nivel = int(ajustes.get("visual_glitch_level", 1))
+    glitches = GlitchManager()
+    aviso_travesura, aviso_hasta = "", 0.0
+    preguntar, completa, ver = not ajustes.get("camera_enabled", False), False, True
+    if not preguntar:
+        cam.encender()
+    caos = Caos(*tam)
+    antes = time.time()
+    ultimo_msg, desde = '', 0
+    mx = my = 0.0
+    pupila, quieto, roto = .4, 0.0, False
+    ultimo = (0, 0)
+    sx = sy = 0.0                    # pequeños saltos de la mirada
+    ahora = time.time()
+    parpadeos, prox_parpadeo = [], ahora + 2
+    prox_salto, prox_fondo, prox_glitch, fin_glitch = ahora, ahora, ahora + 4, 0
+
+    while True:
+        ahora = time.time()
+        dt, antes = min(.1, ahora - antes), ahora
+        tiempo_comportamiento = time.monotonic()
+        personalidad.update(dt, idle=quieto > 0.7)
+        evento, _ = comportamientos.update(tiempo_comportamiento)
+        if evento and evento != glitches.event_id:
+            duracion = max(0.1, comportamientos.active_until - tiempo_comportamiento)
+            glitches.start(evento, tiempo_comportamiento, duracion)
+            personalidad.react_to_glitch()
+            if ajustes.get('dialogues_enabled', True):
+                dialogos.ultima = reacciones.choose(evento)
+                dialogos.hasta = ahora + 4.8
+                dialogos.siguiente = ahora + random.uniform(15, 22)
+        glitches.update(tiempo_comportamiento)
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                if hostile.handle_close_attempt():
+                    cam.apagar(); pygame.quit(); return
+                aviso_travesura = "NO. TODAVÍA NO."
+                aviso_hasta = ahora + 3.0
+                dialogos.ultima = "AH, ¿ASÍ QUE INTENTAS DESHACERTE DE MÍ?"
+                dialogos.hasta = ahora + 4.8
+                continue
+            if ev.type == pygame.VIDEORESIZE:
+                ojo = Escena(*pygame.display.get_surface().get_size())
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_TAB:
+                menu.toggle()
+                continue
+            if menu.open:
+                action = menu.handle_event(ev)
+                if action and action[0] == "camera":
+                    preguntar = False
+                    if action[1]:
+                        cam.encender()
+                    else:
+                        cam.apagar()
+                elif action and action[0] == "arm_hostile":
+                    hostile.arm()
+                    aviso_travesura = "HOSTILE TAKEOVER ARMADO // INTENTA CERRARME"
+                    aviso_hasta = ahora + 4.0
+                elif action and action[0] == "apologize":
+                    hostile.apologize()
+                    dialogos.ultima = "NO LO HAGAS COSTUMBRE."
+                    dialogos.hasta = ahora + 4.8
+                nivel = int(ajustes.get("visual_glitch_level", nivel))
+                continue
+            if ev.type == pygame.KEYDOWN:
+                if ev.key == pygame.K_ESCAPE:
+                    if hostile.handle_close_attempt():
+                        cam.apagar(); pygame.quit(); return
+                    aviso_travesura = "NO. TODAVÍA NO."
+                    aviso_hasta = ahora + 3.0
+                    dialogos.ultima = "NO HE TERMINADO CONTIGO."
+                    dialogos.hasta = ahora + 4.8
+                if preguntar and ev.key in (pygame.K_s, pygame.K_n):
+                    preguntar = False
+                    if ev.key == pygame.K_s:
+                        cam.encender()
+                        ajustes.set("camera_enabled", True)
+                    else:
+                        ajustes.set("camera_enabled", False)
+                elif ev.key == pygame.K_c:
+                    preguntar = False
+                    if cam.activa:
+                        cam.apagar()
+                        ajustes.set("camera_enabled", False)
+                    else:
+                        cam.encender()
+                        ajustes.set("camera_enabled", True)
+                elif ev.key == pygame.K_r:
+                    caos.romper(ahora)
+                elif ev.key == pygame.K_g:
+                    nivel = (nivel + 1) % 3
+                    ajustes.set("visual_glitch_level", nivel)
+                elif ev.key == pygame.K_m:
+                    nuevo_nivel = (comportamientos.level + 1) % 5
+                    comportamientos.set_level(nuevo_nivel)
+                    ajustes.set("mischief_level", nuevo_nivel)
+                    aviso_travesura = f"NIVEL DE TRAVESURA: {nuevo_nivel}/4"
+                    aviso_hasta = ahora + 2.5
+                elif ev.key == pygame.K_v:
+                    ver = not ver
+                elif ev.key == pygame.K_SPACE:
+                    parpadeos.append(ahora)
+                elif ev.key == pygame.K_f:
+                    completa = not completa
+                    pygame.display.toggle_fullscreen()
+                    ojo = Escena(*pygame.display.get_surface().get_size())
+            if ev.type == pygame.MOUSEBUTTONDOWN:
+                parpadeos.append(ahora)
+
+        pantalla = pygame.display.get_surface()
+        W, H = pantalla.get_size()
+        if (caos.W, caos.H) != (W, H):
+            caos = Caos(W, H)
+        if cam.activa and ahora - cam.visto < 1.5:
+            ox, oy = cam.pos
+        else:
+            px, py = cursor_global()
+            ox, oy = math.tanh((px - W/2)/(W*.45)), math.tanh((py - H/2)/(H*.45))
+        if ahora > prox_salto:
+            sx, sy, prox_salto = R(-.07,.07), R(-.07,.07), ahora + R(.4, 1.8)
+        if glitches.event_id == "stare":
+            mx += (0.0 - mx)*.18
+            my += (0.0 - my)*.18
+        else:
+            mx += (ox + sx - mx)*.18
+            my += (oy + sy - my)*.18
+
+        if ahora > prox_parpadeo:
+            parpadeos.append(ahora)
+            if random.random() < .2: parpadeos.append(ahora + .3)   # a veces doble
+            prox_parpadeo = ahora + R(2, 6)
+        abre = 1.0
+        for ini in parpadeos:
+            f = (ahora - ini) / .24
+            if 0 <= f <= 1: abre = min(abre, max(.03, abs(1 - 2*f)**1.5))
+        parpadeos = [i for i in parpadeos if ahora - i < .3]
+        salto_parpadeo = glitches.blink_override(tiempo_comportamiento)
+        if salto_parpadeo is not None:
+            abre = salto_parpadeo
+
+        # pupila: se dilata al acercarte (cara) o al llevar el cursor al centro
+        if cam.activa and ahora - cam.visto < 1.5 and cam.caja:
+            cerca = max(0, min(1, (cam.caja[2] - 40)/80))
+        else:
+            cerca = max(0, 1 - math.hypot(ox, oy))
+        pupila += (.2 + .38*cerca - pupila)*min(1, dt*5)
+        # la escarcha crece si te quedas quieto y retrocede si te mueves
+        movido = math.hypot(ox - ultimo[0], oy - ultimo[1]) > .03
+        ultimo = (ox, oy)
+        quieto = max(0, quieto - dt*1.5) if movido else min(1, quieto + dt*.12)
+        if abre < .15 and not roto: ojo.romper()
+        roto = abre < .15
+        ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
+        gx, gy = glitches.pupil_offset(tiempo_comportamiento)
+        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, pupila, quieto, ahora % 1000, dt)
+
+        if ahora > prox_glitch:                    # ráfagas
+            fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
+        rafaga = ahora < fin_glitch
+        base, pico = ((.02,.3), (.04,.6), (.2,1.0))[nivel]
+        caos.rotura(pantalla, ahora)
+        glitch(pantalla, pico if rafaga else base)
+        caos.lag(pantalla, ahora)
+        if glitches.event_id == "iris_escape":
+            progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
+            ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
+
+        if ver: vista_previa(pantalla, cam, ui)
+
+        if ahora < aviso_hasta: msg = aviso_travesura
+        elif preguntar: msg = "¿Permitir usar tu cámara?  S = sí   N = no (sigo el cursor)"
+        elif cam.error: msg = cam.error + ". Sigo tu cursor."
+        elif cam.activa: msg = "Te estoy mirando  (C apaga la cámara)" if ahora - cam.visto < 1.5 else "Buscando tu cara... sigo el cursor"
+        else: msg = "Sigo tu cursor  (C enciende la cámara)"
+        if msg != ultimo_msg: ultimo_msg, desde = msg, ahora
+        txt = ui.render(msg, True, (217,194,255), (11,5,18))
+        if preguntar or ahora - desde < 3: pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
+        if ajustes.get("dialogues_enabled", True):
+            dialogos.actualizar(ahora)
+            dialogos.dibujar(pantalla, ahora)
+        else:
+            dialogos.ultima = ""
+        menu.draw(pantalla)
+        if hostile.angry:
+            tint = pygame.Surface((W, H), pygame.SRCALPHA)
+            tint.fill((150, 0, 25, 38))
+            pantalla.blit(tint, (0, 0))
+            angry_text = ui.render("CRYONIX // ESTADO HOSTIL", True, (255, 95, 115))
+            pantalla.blit(angry_text, (18, 18))
+            line = ui.render("AH, ¿YA VOLVISTE?", True, (255, 175, 185))
+            pantalla.blit(line, line.get_rect(midbottom=(W/2, H-42)))
+        pygame.display.flip()
+        reloj.tick(30)
+
+if __name__ == "__main__":
+    main()
