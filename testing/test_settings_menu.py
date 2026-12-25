@@ -18,6 +18,7 @@ TESTS = (
     ("DETENER HACKER", ("stop_hacker",)),
     ("PROBAR MIRADA", ("ambient_look_test",)),
     ("CONFUSIÓN DE IDENTIDAD", ("identity_test",)),
+    ("PROBAR VOZ", ("voice_test",)),
 )
 
 class TestSettingsMenu(SettingsMenu):
