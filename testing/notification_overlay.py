@@ -45,7 +45,9 @@ class NotificationOverlay:
             set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
             set_long.restype = ctypes.c_ssize_t
             exstyle = get_long(hwnd, -20)
-            exstyle |= 0x00000080 | 0x08000000 | 0x00080000 | 0x00000020
+            # Tool window + no activate. Avoid WS_EX_TRANSPARENT here:
+            # it can interfere with painting of layered Tk windows on Windows.
+            exstyle |= 0x00000080 | 0x08000000
             set_long(hwnd, -20, exstyle)
             user32.SetWindowPos(
                 ctypes.c_void_p(hwnd), ctypes.c_void_p(-1), 0, 0, 0, 0,
