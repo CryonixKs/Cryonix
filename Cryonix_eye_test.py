@@ -753,6 +753,7 @@ def main():
     hacker_font = pygame.font.SysFont("consolas,monospace", 13, bold=True)
     personalidad = PersonalityEngine()
     reacciones = ReactionManager(memoria)
+    reacciones.dictionary = dialogos.dictionary
     comportamientos = BehaviorManager(
         level=ajustes.get("mischief_level", 1),        frequency=ajustes.get("glitch_frequency", 1.0),
         enabled=ajustes.get("unexpected_behaviors", True),
