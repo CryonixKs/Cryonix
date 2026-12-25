@@ -11,6 +11,7 @@ class AmbientBehavior:
     def __init__(self):
         self.next_look = time.monotonic() + random.uniform(22, 48)
         self.look_until = 0.0
+        self.look_started = 0.0
         self.look_target = (0.0, 0.0)
         self.look_from = (0.0, 0.0)
         self.last_window = None
@@ -52,6 +53,7 @@ class AmbientBehavior:
                     return ("window_change", title)
         if now >= self.next_look:
             self.look_from = self.look_target
+            self.look_started = now
             self.look_target = (random.choice((-1.0, 1.0)) * random.uniform(.45, .95),
                                 random.uniform(-.65, .65))
             self.look_until = now + random.uniform(1.4, 3.0)
@@ -61,9 +63,20 @@ class AmbientBehavior:
                 return ("look_away", None)
         return None
 
+    def force_look(self, now):
+        self.look_from = (0.0, 0.0)
+        self.look_target = (random.choice((-1.0, 1.0)) * .82, random.uniform(-.55, .55))
+        self.look_started = now
+        self.look_until = now + 2.5
+        self.next_look = now + random.uniform(28.0, 55.0)
+
     def adjust_gaze(self, x, y, now):
         if now >= self.look_until:
             return x, y
-        # Desplazamiento suave y limitado; nunca mueve el cursor real.
-        return (max(-1.0, min(1.0, self.look_target[0])),
-                max(-1.0, min(1.0, self.look_target[1])))
+        # Curva suave de entrada/salida; nunca mueve el cursor real.
+        duration = max(.1, self.look_until - self.look_started)
+        phase = max(0.0, min(1.0, (now - self.look_started) / duration))
+        blend = min(1.0, phase * 4.0, (1.0 - phase) * 4.0)
+        blend = blend * blend * (3.0 - 2.0 * blend)
+        return (max(-1.0, min(1.0, x + (self.look_target[0] - x) * blend)),
+                max(-1.0, min(1.0, y + (self.look_target[1] - y) * blend)))
