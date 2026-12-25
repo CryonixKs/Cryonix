@@ -948,7 +948,7 @@ def main():
                 pygame.draw.circle(pantalla, (18, 10, 35), (25, yb), 12)
                 pygame.draw.circle(pantalla, (95, 235, 185), (25, yb), 10, 2)
                 pygame.draw.line(pantalla, (130, 255, 205), (20, yb), (24, yb+4), 2)
-                pygame.draw.line(pantalla, (24, yb+4), (31, yb-5), (2, 2))
+                pygame.draw.line(pantalla, (130, 255, 205), (24, yb+4), (31, yb-5), 2)
                 pygame.draw.circle(pantalla, (18, 10, 35), (59, yb), 12)
                 pygame.draw.circle(pantalla, (255, 100, 155), (59, yb), 10, 2)
                 pygame.draw.line(pantalla, (255, 130, 175), (55, yb-4), (63, yb+4), 2)
