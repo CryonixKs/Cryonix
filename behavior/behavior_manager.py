@@ -40,14 +40,18 @@ class BehaviorManager:
         if not self.enabled or self.level == 0 or self.active_event or now < self.next_check:
             return self.active_event, ended
 
-        self.next_check = now + random.uniform(9, 18) / self.frequency
+        if self.level >= 4:
+            self.next_check = now + random.uniform(5, 9) / self.frequency
+        else:
+            self.next_check = now + random.uniform(9, 18) / self.frequency
         eligible = []
         for event_id, cfg in EVENTS.items():
             if not self.enabled_events.get(event_id, True):
                 continue
             if self.level < cfg["min_level"]:
                 continue
-            if now - self.last_event_at.get(event_id, 0.0) < cfg["cooldown"]:
+            cooldown = cfg["cooldown"] * (0.55 if self.level >= 4 else 1.0)
+            if now - self.last_event_at.get(event_id, 0.0) < cooldown:
                 continue
             if self.memory and self.memory.recently_seen(event_id, 4):
                 continue
@@ -56,13 +60,15 @@ class BehaviorManager:
         if not eligible:
             return None, ended
 
-        chance = (0.10 + self.level * 0.055) * self.frequency
-        if random.random() > min(0.55, chance):
+        chance = (0.70 if self.level >= 4 else 0.10 + self.level * 0.055) * self.frequency
+        chance_limit = 0.85 if self.level >= 4 else 0.55
+        if random.random() > min(chance_limit, chance):
             return None, ended
 
         event_id = random.choice(eligible)
         self.active_event = event_id
-        self.active_until = now + EVENTS[event_id]["duration"]
+        duration = EVENTS[event_id]["duration"] * (1.5 if self.level >= 4 else 1.0)
+        self.active_until = now + duration
         self.last_event_at[event_id] = now
         if self.memory:
             self.memory.record_event(event_id)
