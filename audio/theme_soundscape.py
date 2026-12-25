@@ -12,7 +12,6 @@ from array import array
 import pygame
 
 
-RATE = 22050
 CHANNEL = 6
 VOLUME = 0.18
 
@@ -26,13 +25,13 @@ def _sound(samples):
     return pygame.mixer.Sound(buffer=pcm.tobytes())
 
 
-def _loop(kind, seconds=1.6):
-    count = int(RATE * seconds)
+def _loop(kind, rate, seconds=1.6):
+    count = int(rate * seconds)
     rng = random.Random(812 + sum(ord(c) for c in kind))
     out = []
     phases = [rng.random() * math.tau for _ in range(5)]
     for i in range(count):
-        t = i / RATE
+        t = i / rate
         fade = min(1.0, i / 500, (count - i) / 500)
         noise = rng.uniform(-1.0, 1.0)
         if kind == "angel":
@@ -58,11 +57,11 @@ def _loop(kind, seconds=1.6):
     return _sound(out)
 
 
-def _clock_tick():
-    count = int(RATE * 0.095)
+def _clock_tick(rate):
+    count = int(rate * 0.095)
     out = []
     for i in range(count):
-        t = i / RATE
+        t = i / rate
         decay = math.exp(-t * 58)
         metal = math.sin(math.tau * 1850 * t) * 0.45 + math.sin(math.tau * 2870 * t) * 0.22
         body = math.sin(math.tau * 420 * t) * 0.25
@@ -88,8 +87,9 @@ class ThemeSoundscape:
                 pygame.mixer.set_num_channels(CHANNEL + 1)
             self.channel = pygame.mixer.Channel(CHANNEL)
             self.channel.set_volume(self.volume)
-            self.sounds = {name: _loop(name) for name in ("original", "vigilia", "angel", "glitch")}
-            self._clock = _clock_tick()
+            mixer_rate, _, mixer_channels = pygame.mixer.get_init()
+            self.sounds = {name: _loop(name, mixer_rate) for name in ("original", "vigilia", "angel", "glitch")}
+            self._clock = _clock_tick(mixer_rate)
             self.available = True
         except Exception as exc:
             self.error = str(exc)
