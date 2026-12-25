@@ -18,7 +18,11 @@ VOLUME = 0.18
 
 
 def _sound(samples):
-    pcm = array("h", (max(-32767, min(32767, int(v * 32767))) for v in samples))
+    # El mixer de Pygame suele estar en estéreo: duplica cada muestra en L/R.
+    pcm = array("h")
+    for value in samples:
+        sample = max(-32767, min(32767, int(value * 32767)))
+        pcm.extend((sample, sample))
     return pygame.mixer.Sound(buffer=pcm.tobytes())
 
 
