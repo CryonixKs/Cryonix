@@ -696,6 +696,10 @@ def main():
                         cam.encender()
                     else:
                         cam.apagar()
+                elif action and action[0] == "spotify":
+                    spotify.set_enabled(action[1])
+                    aviso_travesura = "SPOTIFY // DETECCIÓN ACTIVADA" if action[1] else "SPOTIFY // DETECCIÓN PAUSADA"
+                    aviso_hasta = ahora + 2.5
                 elif action and action[0] == "trigger_event":
                     event_id = action[1]
                     from behavior.behavior_manager import EVENTS
