@@ -65,7 +65,7 @@ class NotificationOverlay:
             pass
 
     def set_theme(self, theme):
-        self.theme = theme if theme in ("original", "vigilia", "angel") else "original"
+        self.theme = theme if theme in ("original", "vigilia", "angel", "relojero", "glitch") else "original"
 
     def show(self, message, remaining=4.8):
         if not message:
@@ -105,6 +105,10 @@ class NotificationOverlay:
         angel = self.theme == "angel"
         bg, edge = ("#fffaf0", "#d5ad55") if angel else ("#0c071d", "#a85cff")
         accent, heading, body = ("#f1d58b", "#98742e", "#59451f") if angel else ("#23dfff", "#d3a2ff", "#f4edff")
+        if self.theme == "relojero":
+            bg, edge, accent, heading, body = "#1c120a", "#b07e3a", "#ffd890", "#d6a452", "#f6e4c4"
+        elif self.theme == "glitch":
+            bg, edge, accent, heading, body = "#050712", "#00ffc8", "#ff28aa", "#00ffc8", "#e1fffa"
         c.create_rectangle(x, 4, x + 339, 78, fill=bg, outline=edge, width=2)
         c.create_line(x + 13, 5, x + 100, 5, fill=accent, width=2)
         c.create_text(x + 13, 17, anchor="w", text="✧  CRYONIX  //  NOTIFICACIÓN", fill=heading, font=("Consolas", 9, "bold"))

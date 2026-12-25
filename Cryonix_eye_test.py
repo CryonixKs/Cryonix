@@ -8,6 +8,8 @@ import pygame
 
 from tema_vigilia import TemaVigilia
 from tema_angel import TemaAngel
+from tema_relojero import TemaRelojero
+from tema_glitch import TemaGlitch
 from behavior.behavior_manager import BehaviorManager
 from glitches.glitch_manager import GlitchManager
 from memory.memory_manager import MemoryManager
@@ -782,6 +784,7 @@ def main():
     caos = Caos(*tam)
     vigilia = TemaVigilia()
     angel = TemaAngel()
+    temas_extra = {"relojero": TemaRelojero(), "glitch": TemaGlitch()}
     tema_nombre = ajustes.get("eye_theme", "vigilia")
     dialogos.tema = tema_nombre
     tema_activo = tema_nombre != "original"
@@ -1052,7 +1055,7 @@ def main():
                         cam.encender()
                         ajustes.set("camera_enabled", True)
                 elif ev.key == pygame.K_t:
-                    orden_temas = ("original", "vigilia", "angel")
+                    orden_temas = ("original", "vigilia", "angel", "relojero", "glitch")
                     tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "original"
                     tema_activo = tema_nombre != "original"
                     ajustes.set("eye_theme", tema_nombre)
@@ -1064,6 +1067,8 @@ def main():
                         angel.despertar(ahora)
                     elif tema_nombre == "vigilia":
                         vigilia.despertar(ahora)
+                    elif tema_nombre in temas_extra:
+                        temas_extra[tema_nombre].despertar(ahora)
                 elif ev.key == pygame.K_r:
                     caos.romper(ahora)
                 elif ev.key == pygame.K_g:
@@ -1207,6 +1212,9 @@ def main():
         if tema_nombre == "angel":
             ojo.trozos.clear()
             angel.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
+        elif tema_nombre in temas_extra:
+            ojo.trozos.clear()
+            temas_extra[tema_nombre].dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
         elif tema_nombre == "vigilia":
             ojo.trozos.clear()
             vigilia.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, min(.92, pupila + pulso_musical), ahora, nivel_spotify)
@@ -1218,7 +1226,7 @@ def main():
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
         rafaga = ahora < fin_glitch
         base, pico = ((.02,.3), (.04,.6), (.2,1.0))[nivel]
-        if tema_nombre == "angel":
+        if tema_nombre == "angel" or tema_nombre in temas_extra:
             caos.prox_rotura = ahora + 10
         elif tema_nombre == "vigilia":
             caos.prox_rotura = ahora + 10

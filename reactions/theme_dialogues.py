@@ -136,6 +136,26 @@ class ThemeDialogues:
                 "Creo que acabo de causar una anomalía de escritorio.",
             ),
         },
+        "relojero": {
+            "lines": (
+                "Tic. Acabo de guardar este segundo por si acaso.",
+                "Un engranaje se quejó. Ya lo convencí de seguir.",
+                "Voy exactamente a tiempo. El resto del mundo, no sé.",
+                "Ajusté un minuto que estaba torcido.",
+                "Hoy el tiempo suena a latón bien pulido.",
+                "Me sobra una pieza. Seguro no era importante.",
+            ),
+        },
+        "glitch": {
+            "lines": (
+                "S3ñal estable. Más o menos. Menos que más.",
+                "Encontré un píxel rebelde. Ahora somos amigos.",
+                "Error 404: parpadeo no encontrado.",
+                "Me reinicié tan rápido que no lo notaste.",
+                "Hay código cayendo. No es lluvia, soy yo pensando.",
+                "Mi resolución para hoy es 1920x1080.",
+            ),
+        },
     }
 
     AMBIENT = {
@@ -146,6 +166,14 @@ class ThemeDialogues:
         "vigilia": {
             "window_change": ("Una ventana nueva. Ya conozco su silueta.", "El entorno cambió. No pasó inadvertido.", "Otra superficie se interpone. Continúo observando."),
             "gaze": ("Mi mirada se desplazó hacia una señal.", "Algo captó mi atención. Ya no está ahí.", "El movimiento quedó registrado."),
+        },
+        "relojero": {
+            "window_change": ("Nueva ventana. Anoto la hora exacta.", "Cambiaste de escena. Mis agujas lo marcaron."),
+            "gaze": ("Miré un segundo hacia atrás.", "Seguí el tic que venía de allá."),
+        },
+        "glitch": {
+            "window_change": ("Ventana nueva detectada. Escaneando...", "Cambio de contexto. Recargando mirada."),
+            "gaze": ("Interferencia a un costado.", "Mi cursor interno se fue por allá."),
         },
         "angel": {
             "window_change": ("Una nueva ventana se abrió como otra pequeña puerta.", "Qué curioso cambio de escenario. Lo observaré.", "Una nueva superficie iluminó mi rincón."),

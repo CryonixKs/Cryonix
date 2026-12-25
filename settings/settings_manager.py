@@ -49,7 +49,7 @@ class SettingsManager:
             self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
         except (TypeError, ValueError):
             self.data["glitch_frequency"] = DEFAULTS["glitch_frequency"]
-        if self.data.get("eye_theme") not in ("original", "vigilia", "angel"):
+        if self.data.get("eye_theme") not in ("original", "vigilia", "angel", "relojero", "glitch"):
             self.data["eye_theme"] = DEFAULTS["eye_theme"]
         for key, default in DEFAULTS.items():
             if isinstance(default, bool) and not isinstance(self.data.get(key), bool):
@@ -75,8 +75,8 @@ class SettingsManager:
         elif key == "glitch_frequency":
             value = max(0.1, min(3.0, float(value)))
         elif key == "eye_theme":
-            if value not in ("original", "vigilia", "angel"):
-                raise ValueError("eye_theme debe ser original, vigilia o angel")
+            if value not in ("original", "vigilia", "angel", "relojero", "glitch"):
+                raise ValueError("eye_theme debe ser original, vigilia, angel, relojero o glitch")
         elif isinstance(DEFAULTS[key], bool):
             value = bool(value)
         self.data[key] = value
