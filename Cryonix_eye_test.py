@@ -366,34 +366,37 @@ class Escena:
             k = i/24
             pygame.draw.circle(capa, mezclar((255,255,255), (20,14,120), k**1.6), (cx, cy), r*1.55*k)
         c = (ix, iy)
-        for dx, col in ((-r*.022, (0,255,255)), (r*.022, (255,20,120))):     # doble halo de color
+        halo_colores = ((0, 255, 75), (255, 20, 35)) if hacker_mode else ((0,255,255), (255,20,120))
+        for dx, col in ((-r*.022, halo_colores[0]), (r*.022, halo_colores[1])):
             pygame.draw.circle(capa, col, (ix+dx, iy), ri*1.07)
-        pygame.draw.circle(capa, (6,0,45), c, ri*1.06)
+        pygame.draw.circle(capa, (5,0,5) if hacker_mode else (6,0,45), c, ri*1.06)
         if reaccion > 0.015:
             brillo = int(55 + reaccion * 150)
-            pygame.draw.circle(capa, (0, 220, 255, brillo), c, int(ri * (1.12 + reaccion * 0.05)), max(2, int(r * 0.018)))
-            pygame.draw.circle(capa, (205, 65, 255, int(brillo * 0.72)), c, int(ri * 1.19), max(1, int(r * 0.009)))
-        tonos = ((14,0,110), (80,20,230), (30,90,255), (60,230,255), (235,255,255))
+            pygame.draw.circle(capa, (0, 255, 65, brillo) if hacker_mode else (0, 220, 255, brillo), c, int(ri * (1.12 + reaccion * 0.05)), max(2, int(r * 0.018)))
+            pygame.draw.circle(capa, (255, 25, 40, int(brillo * 0.72)) if hacker_mode else (205, 65, 255, int(brillo * 0.72)), c, int(ri * 1.19), max(1, int(r * 0.009)))
+        tonos = ((18,0,4), (75,0,12), (150,0,20), (225,12,32), (255,95,105)) if hacker_mode else ((14,0,110), (80,20,230), (30,90,255), (60,230,255), (235,255,255))
         for i in range(48, 0, -1):                       # degradado violeta, azul y cian
             k = i/48
             j = min(3.999, (1-k)*4.6)
             pygame.draw.circle(capa, mezclar(tonos[int(j)], tonos[int(j)+1], j % 1), c, ri*k)
         for i, fila in enumerate(self.ruido):            # fibras
             ang = i/len(self.ruido)*TAU + fila[1]*.07
-            col = (255,60,190) if fila[3] > .85 else mezclar((20,10,150), (220,255,255), fila[2])
+            col = ((255, 45, 55) if fila[3] > .85 else mezclar((65,0,8), (255,115,120), fila[2])) if hacker_mode else ((255,60,190) if fila[3] > .85 else mezclar((20,10,150), (220,255,255), fila[2]))
             pygame.draw.aaline(capa, col, polar(c, rp*1.08, ang), polar(c, ri*(.55 + .42*fila[4]), ang + (fila[5]-.5)*.12))
-        for radio, vel, partes, col, g in ((.9,.5,5,(255,255,255),.022), (.76,-.8,3,(255,40,150),.03), (.97,-.25,9,(0,255,230),.014)):
+        anillos_iris = ((.9,.5,5,(255,90,95),.022), (.76,-.8,3,(0,255,70),.03), (.97,-.25,9,(110,0,10),.014)) if hacker_mode else ((.9,.5,5,(255,255,255),.022), (.76,-.8,3,(255,40,150),.03), (.97,-.25,9,(0,255,230),.014))
+        for radio, vel, partes, col, g in anillos_iris:
             caja = pygame.Rect(0, 0, ri*radio*2, ri*radio*2); caja.center = c
             for i in range(partes):                      # anillos cortados que giran
                 ang = t*vel + i*TAU/partes
                 pygame.draw.arc(capa, col, caja, ang, ang + TAU/partes*.55, max(2, int(r*g)))
-        pygame.draw.circle(capa, (255,255,255), c, rp + r*.022)
-        pygame.draw.circle(capa, (255,30,130), (ix + r*.008, iy), rp + r*.008)
-        pygame.draw.circle(capa, (3,0,16), c, rp)
-        self.estrella(capa, c, rp*.55*(.85 + .15*math.sin(t*3)), (90,240,255))
-        self.estrella(capa, (ix - ri*.36, iy - ri*.4), ri*.34, (255,255,255))
-        self.estrella(capa, (ix + ri*.37, iy + ri*.32), ri*.15, (255,255,255))
-        pygame.draw.circle(capa, (255,255,255), (ix - ri*.36, iy - ri*.4), ri*.085)
+        pygame.draw.circle(capa, (255,80,90) if hacker_mode else (255,255,255), c, rp + r*.022)
+        pygame.draw.circle(capa, (0,255,70) if hacker_mode else (255,30,130), (ix + r*.008, iy), rp + r*.008)
+        pygame.draw.circle(capa, (0,0,0), c, rp)
+        self.estrella(capa, c, rp*.55*(.85 + .15*math.sin(t*3)), (255,35,45) if hacker_mode else (90,240,255))
+        brillo_iris = (255, 210, 210) if hacker_mode else (255,255,255)
+        self.estrella(capa, (ix - ri*.36, iy - ri*.4), ri*.34, brillo_iris)
+        self.estrella(capa, (ix + ri*.37, iy + ri*.32), ri*.15, brillo_iris)
+        pygame.draw.circle(capa, brillo_iris, (ix - ri*.36, iy - ri*.4), ri*.085)
         for i in range(90):                              # puntos de trama en el blanco del ojo
             fila = self.ruido[i % len(self.ruido)]
             x, y = cx + (fila[6]-.5)*r*2.9, cy + (fila[7]-.5)*r*1.4
@@ -421,13 +424,14 @@ class Escena:
         capa.blit(recorte, (0,0), special_flags=pygame.BLEND_RGBA_MULT)
         pantalla.blit(capa, (0,0))
         if hacker_mode:
-            # Recolorea EL OJO ORIGINAL sin alterar su geometría, iris, pupila ni animaciones.
-            # La máscara sigue exactamente la forma original del párpado.
-            tinte = pygame.Surface((W, H), pygame.SRCALPHA)
-            pygame.draw.polygon(tinte, (190, 22, 32, 165), forma)
-            pantalla.blit(tinte, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-            # El iris recibe un aro rojo oscuro; la pupila negra original queda intacta.
-            pygame.draw.circle(pantalla, (125, 0, 15), (int(ix), int(iy)), int(ri * 1.075), max(2, int(r * .012)))
+            # El iris ya se dibujó con su paleta roja; solo oscurecemos el blanco original.
+            sombra_roja = pygame.Surface((W, H), pygame.SRCALPHA)
+            pygame.draw.polygon(sombra_roja, (28, 0, 5, 92), forma)
+            # Recorta la sombra para que NO tape el iris ni la pupila.
+            mascara_iris = pygame.Surface((W, H), pygame.SRCALPHA)
+            pygame.draw.circle(mascara_iris, (255,255,255,255), (int(ix), int(iy)), int(ri * 1.08))
+            sombra_roja.blit(mascara_iris, (0,0), special_flags=pygame.BLEND_RGBA_SUB)
+            pantalla.blit(sombra_roja, (0,0))
         if imagen is not None and self.armado > 0 and self.blanco > 0:
             self.volar_iris(pantalla, imagen, (ix, iy))
         pygame.draw.lines(pantalla, (0,0,14), True, forma, max(6, int(r*.07)))
