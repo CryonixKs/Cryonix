@@ -424,7 +424,7 @@ class Escena:
             # Recolorea EL OJO ORIGINAL sin alterar su geometría, iris, pupila ni animaciones.
             # La máscara sigue exactamente la forma original del párpado.
             tinte = pygame.Surface((W, H), pygame.SRCALPHA)
-            pygame.draw.polygon(tinte, (150, 0, 12, 112), forma)
+            pygame.draw.polygon(tinte, (190, 22, 32, 165), forma)
             pantalla.blit(tinte, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
             # El iris recibe un aro rojo oscuro; la pupila negra original queda intacta.
             pygame.draw.circle(pantalla, (125, 0, 15), (int(ix), int(iy)), int(ri * 1.075), max(2, int(r * .012)))
