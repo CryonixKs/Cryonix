@@ -22,6 +22,7 @@ DEFAULTS: dict[str, Any] = {
     "compact_mode": False,
     "compact_pinned": False,
     "compact_clickthrough": False,
+    "eye_theme": "vigilia",
 }
 
 
@@ -48,6 +49,8 @@ class SettingsManager:
             self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
         except (TypeError, ValueError):
             self.data["glitch_frequency"] = DEFAULTS["glitch_frequency"]
+        if self.data.get("eye_theme") not in ("original", "vigilia"):
+            self.data["eye_theme"] = DEFAULTS["eye_theme"]
         for key, default in DEFAULTS.items():
             if isinstance(default, bool) and not isinstance(self.data.get(key), bool):
                 self.data[key] = default
@@ -71,6 +74,9 @@ class SettingsManager:
             value = max(0, min(2, int(value)))
         elif key == "glitch_frequency":
             value = max(0.1, min(3.0, float(value)))
+        elif key == "eye_theme":
+            if value not in ("original", "vigilia"):
+                raise ValueError("eye_theme debe ser original o vigilia")
         elif isinstance(DEFAULTS[key], bool):
             value = bool(value)
         self.data[key] = value
