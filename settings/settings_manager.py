@@ -30,10 +30,11 @@ class SettingsManager:
                 if isinstance(loaded, dict):
                     self.data.update({k: v for k, v in loaded.items() if k in DEFAULTS})
         except (OSError, json.JSONDecodeError):
-            # Una configuración dañada no debe impedir que Cryonix arranque.
             pass
         self.data["mischief_level"] = max(0, min(4, int(self.data["mischief_level"])))
         self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
+        self.data["unexpected_behaviors"] = bool(self.data["unexpected_behaviors"])
+        self.data["dialogues_enabled"] = bool(self.data["dialogues_enabled"])
         return dict(self.data)
 
     def save(self) -> None:
@@ -49,5 +50,10 @@ class SettingsManager:
         if key not in DEFAULTS:
             raise KeyError(key)
         self.data[key] = value
-        self.load()
+        if key == "mischief_level":
+            self.data[key] = max(0, min(4, int(value)))
+        elif key == "glitch_frequency":
+            self.data[key] = max(0.1, min(3.0, float(value)))
+        elif key in ("unexpected_behaviors", "dialogues_enabled", "camera_enabled"):
+            self.data[key] = bool(value)
         self.save()
