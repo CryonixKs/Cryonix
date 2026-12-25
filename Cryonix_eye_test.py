@@ -259,7 +259,8 @@ class Escena:
             color = mezclar((12,0,90), azar.choice(((40,60,255), (150,200,255), (255,255,255))), claro*azar.random())
             pygame.draw.rect(pantalla, color, (x, azar.randrange(-H//3, H), azar.randint(2,16), azar.randint(H//8, H//2)))
         for _ in range(16):                      # racimos de bloques corruptos
-            gx, gy = azar.randrange(int(W*.55), W), azar.randrange(H)            for _ in range(azar.randint(12,45)):
+            gx, gy = azar.randrange(int(W*.55), W), azar.randrange(H)
+            for _ in range(azar.randint(12,45)):
                 color = azar.choice(((0,0,0), (255,255,255), (30,255,110), (255,20,70), (40,40,255), (20,20,90)))
                 pantalla.fill(color, (gx + azar.randint(-5,5)*7, gy + azar.randint(-9,9)*7, azar.choice((4,7,14)), azar.choice((4,7))))
         for _ in range(9):                       # destellos diagonales
