@@ -42,6 +42,15 @@ class ThemeDialogues:
                 "Mi expresión llegó antes que yo. Qué impaciente.",
                 "Acabo de recibir un recuerdo del futuro. Venía sin manual.",
             ),
+            "expression_desync": (
+                "Mi expresión se adelantó. Qué dramática.",
+                "Mi cara acaba de hacer spoiler del siguiente fotograma.",
+            ),
+            "app_prank": (
+                "Esa ventana estaba demasiado tranquila. Le di algo que hacer.",
+                "Pequeño cambio de escenario. No preguntes por qué.",
+                "Creo que acabo de causar una anomalía de escritorio.",
+            ),
         },
         "vigilia": {
             "lines": (
@@ -74,6 +83,15 @@ class ThemeDialogues:
             "temporal_desync": (
                 "El instante llegó tarde. Ya lo había visto.",
                 "Dos versiones del mismo segundo no coinciden.",
+            ),
+            "expression_desync": (
+                "Mi expresión cambió antes de que el instante terminara.",
+                "Algo alteró mi gesto. La observación continúa.",
+            ),
+            "app_prank": (
+                "Una ventana cambió de lugar en el orden de las cosas.",
+                "El escritorio se reorganizó. Ya quedó registrado.",
+                "Una pequeña alteración en el entorno. Nada más.",
             ),
         },
         "angel": {
