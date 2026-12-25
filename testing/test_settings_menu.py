@@ -35,10 +35,11 @@ class TestSettingsMenu(SettingsMenu):
         surface.blit(title, (area.x + 10, area.y + 5))
         gap, cols = 7, 3
         bw = (area.w - 20 - gap * (cols - 1)) // cols
-        bh = 25
+        # Cuatro filas caben dentro del panel sin recortar el último botón.
+        bh, row_step = 19, 21
         for i, (label, action) in enumerate(TESTS):
             row, col = divmod(i, cols)
-            rect = pygame.Rect(area.x + 10 + col * (bw + gap), area.y + 25 + row * 27, bw, bh)
+            rect = pygame.Rect(area.x + 10 + col * (bw + gap), area.y + 25 + row * row_step, bw, bh)
             accent = (255, 65, 155) if action[0] in ("arm_hostile", "apologize") else (120, 75, 220)
             pygame.draw.rect(surface, (35, 13, 53), rect, border_radius=5)
             pygame.draw.rect(surface, accent, rect, 1, border_radius=5)
