@@ -83,6 +83,18 @@ class Dialogos:
         self.fuente = pygame.font.SysFont("consolas,monospace", 17, bold=True)
         self.etiqueta = pygame.font.SysFont("consolas,monospace", 11, bold=True)
 
+    def fuente_para(self, texto, size=13):
+        """Elige una fuente de Windows que incluya los caracteres del idioma mezclado."""
+        if any("\uac00" <= c <= "\ud7a3" for c in texto):
+            family = "Malgun Gothic"
+        elif any("\u3040" <= c <= "\u30ff" for c in texto):
+            family = "Yu Gothic UI"
+        elif any("\u4e00" <= c <= "\u9fff" for c in texto):
+            family = "Microsoft YaHei UI"
+        else:
+            family = "Consolas"
+        return pygame.font.SysFont(family, size, bold=True)
+
     def aplicar_confusion_idioma(self):
         """Procesa cada diálogo una sola vez, aunque se dibuje en varias superficies."""
         if self.ultima and self.ultima != self._idioma_procesado:
@@ -113,7 +125,7 @@ class Dialogos:
         pygame.draw.lines(capa, (180, 85, 255, 235), False, [(ancho//2-9, alto-1), (ancho//2, alto+9), (ancho//2+9, alto-1)], 2)
         tag = self.etiqueta.render("CRYONIX // TE ESTOY HABLANDO", True, (205, 135, 255))
         capa.blit(tag, (12, 8))
-        font = pygame.font.SysFont("consolas,monospace", 13, bold=True)
+        font = self.fuente_para(self.ultima, 13)
         palabras, lineas, actual = self.ultima.split(), [], ""
         for palabra in palabras:
             prueba = (actual + " " + palabra).strip()
@@ -148,9 +160,10 @@ class Dialogos:
         panel.blit(tag, (13, 8))
         texto = self.ultima
         # Ajuste sencillo para que el texto nunca salga del panel.
-        while self.fuente.size(texto)[0] > ancho-26 and len(texto) > 8:
+        fuente = self.fuente_para(texto, 17)
+        while fuente.size(texto)[0] > ancho-26 and len(texto) > 8:
             texto = texto[:-5] + "…"
-        linea = self.fuente.render(texto, True, (230, 239, 255))
+        linea = fuente.render(texto, True, (230, 239, 255))
         panel.blit(linea, (13, 29))
         pantalla.blit(panel, (x, y))
 
