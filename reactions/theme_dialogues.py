@@ -154,11 +154,17 @@ class ThemeDialogues:
         fresh = []
         seen = set()
         for _ in range(120):
+            action = random.choice(bank["actions"])
+            obj = random.choice(bank["objects"])
+            tail = random.choice(bank["tails"])
             values = {
                 "subject": random.choice(bank["subjects"]),
-                "actions": random.choice(bank["actions"]),
-                "object": random.choice(bank["objects"]),
-                "tail": random.choice(bank["tails"]),
+                "action": action,
+                "actions": action,
+                "object": obj,
+                "objects": obj,
+                "tail": tail,
+                "tails": tail,
             }
             template = random.choice(bank["templates"])
             line = template.format(**values)
@@ -169,11 +175,17 @@ class ThemeDialogues:
             # Reinicia solo el historial de esa personalidad, no el de las demás.
             self.recent_by_key[key] = []
             for _ in range(120):
+                action = random.choice(bank["actions"])
+                obj = random.choice(bank["objects"])
+                tail = random.choice(bank["tails"])
                 values = {
                     "subject": random.choice(bank["subjects"]),
-                    "actions": random.choice(bank["actions"]),
-                    "object": random.choice(bank["objects"]),
-                    "tail": random.choice(bank["tails"]),
+                    "action": action,
+                    "actions": action,
+                    "object": obj,
+                    "objects": obj,
+                    "tail": tail,
+                    "tails": tail,
                 }
                 line = random.choice(bank["templates"]).format(**values)
                 if line not in seen:
@@ -181,9 +193,12 @@ class ThemeDialogues:
                     seen.add(line)
         line = random.choice(fresh) if fresh else random.choice(bank["templates"]).format(
             subject=random.choice(bank["subjects"]),
+            action=random.choice(bank["actions"]),
             actions=random.choice(bank["actions"]),
             object=random.choice(bank["objects"]),
+            objects=random.choice(bank["objects"]),
             tail=random.choice(bank["tails"]),
+            tails=random.choice(bank["tails"]),
         )
         self._remember(key, line)
         return line
