@@ -15,6 +15,7 @@ from reactions.language_glitch import LanguageGlitch
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
 from testing.hacker_mode import HackerMode
+from testing.app_pranks import AppPranks
 from testing.test_settings_menu import TestSettingsMenu
 from testing.window_modes import WindowModes
 from testing.notification_overlay import NotificationOverlay
@@ -719,6 +720,10 @@ def main():
     memoria = MemoryManager(test_data / "memory.json")
     hostile = HostileTakeover(test_data / "hostile_state.json")
     hacker = HackerMode()
+    app_pranks = AppPranks()
+    prox_app_prank = time.time() + random.uniform(35, 65)
+    prox_level4_reminder = time.time() + 600
+    ultimo_nivel_travesura = int(ajustes.get('mischief_level', 1))
     hacker_font = pygame.font.SysFont("consolas,monospace", 13, bold=True)
     personalidad = PersonalityEngine()
     reacciones = ReactionManager(memoria)
