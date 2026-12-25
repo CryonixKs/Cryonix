@@ -815,7 +815,7 @@ def main():
         evento_ambiental = ambient.update(tiempo_comportamiento, focused=window_modes.is_focused())
         if evento_ambiental and ajustes.get("dialogues_enabled", True):
             tipo_ambiental, dato_ambiental = evento_ambiental
-            dialogos.ultima = dialogos.generar(tipo_ambiental)
+            dialogos.ultima = dialogos.generar("gaze" if tipo_ambiental == "look_away" else tipo_ambiental)
             dialogos.hasta = ahora + 4.5
             dialogos.siguiente = ahora + random.uniform(12, 20)
             memoria.record_event("ambient_" + tipo_ambiental)
