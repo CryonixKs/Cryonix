@@ -137,6 +137,7 @@ class VoiceEngine:
             if pygame.mixer.get_num_channels() < 8:
                 pygame.mixer.set_num_channels(8)
             channel = pygame.mixer.Channel(7)
+            channel.set_volume(self.volume)
             self.available = True
         except Exception as exc:
             self.error = str(exc)
