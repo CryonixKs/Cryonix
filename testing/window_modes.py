@@ -1,6 +1,7 @@
 """Modos de ventana de la build experimental (Windows con fallback seguro)."""
 from __future__ import annotations
 import ctypes
+import ctypes.wintypes
 import sys
 
 class WindowModes:
