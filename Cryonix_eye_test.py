@@ -639,6 +639,9 @@ def main():
     ahora = time.time()
     parpadeos, prox_parpadeo = [], ahora + 2
     prox_salto, prox_fondo, prox_glitch, fin_glitch = ahora, ahora, ahora + 4, 0
+    # Notificaciones independientes: se activan al dejar de mirar/minimizar Cryonix.
+    fuera_de_foco_anterior = False
+    notificacion_siguiente = ahora + 3.0
 
     while True:
         if window_modes.poll_global_hotkey() and compact:
@@ -915,19 +918,28 @@ def main():
         if not compact and (preguntar or ahora - desde < 3):
             pantalla.blit(txt, txt.get_rect(midbottom=(W/2, H-14)))
         if ajustes.get("dialogues_enabled", True):
-            dialogos.actualizar(ahora)
             if compact:
+                # La notificación vive en una ventana Tk separada del ojo:
+                # funciona aunque otra app lo cubra o Cryonix esté minimizado.
                 fuera_de_foco = not window_modes.is_focused()
-                burbuja_activa = bool(dialogos.ultima and ahora < dialogos.hasta)
-                if fuera_de_foco and burbuja_activa:
-                    notification_overlay.show(dialogos.ultima, dialogos.hasta-ahora)
-                else:
+                if fuera_de_foco and not fuera_de_foco_anterior:
+                    notificacion_siguiente = ahora + 2.5
+                if fuera_de_foco and ahora >= notificacion_siguiente:
+                    mensaje = random.choice(dialogos.frases)
+                    notification_overlay.show(mensaje, 5.5)
+                    notificacion_siguiente = ahora + random.uniform(13.0, 21.0)
+                elif not fuera_de_foco:
                     notification_overlay.hide()
+                fuera_de_foco_anterior = fuera_de_foco
             else:
+                fuera_de_foco_anterior = False
                 notification_overlay.hide()
+                dialogos.actualizar(ahora)
                 dialogos.dibujar(pantalla, ahora)
         else:
+            fuera_de_foco_anterior = False
             dialogos.ultima = ""
+            notification_overlay.hide()
         menu.draw(pantalla)
         if ahora < hostile_prank_until:
             # Cursor falso: la broma es visual; el puntero real nunca se mueve.
