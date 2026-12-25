@@ -3,7 +3,7 @@ import pygame
 from settings.settings_menu import SettingsMenu
 
 TESTS = (
-    ("FRAME SKIP", ("trigger_event", "frame_skip")),
+    ("PROBAR FRAME SKIP", ("trigger_event", "frame_skip")),
     ("IRIS ESCAPE", ("trigger_event", "iris_escape")),
     ("EXPRESSION DESYNC", ("trigger_event", "expression_desync")),
     ("TEMPORAL DESYNC", ("trigger_event", "temporal_desync")),
