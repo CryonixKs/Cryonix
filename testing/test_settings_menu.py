@@ -14,6 +14,7 @@ TESTS = (
     ("PEDIR PERDÓN", ("apologize",)),
     ("PROBAR BURBUJA", ("test_notification",)),
     ("PROBAR HACKER MODE", ("test_hacker",)),
+    ("PROBAR TRAVESURA APP", ("app_prank_test",)),
     ("DETENER HACKER", ("stop_hacker",)),
 )
 
