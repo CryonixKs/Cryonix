@@ -6,3 +6,6 @@ winrt-Windows.Media.Control>=3.2.0
 pycaw>=20240210
 # Voz neuronal natural de Cryonix (requiere internet para generar audio)
 edge-tts>=7.0.0
+# Reconocimiento de voz opcional (micrófono; reconocimiento en línea)
+SpeechRecognition>=3.10.0
+PyAudio>=0.2.14
