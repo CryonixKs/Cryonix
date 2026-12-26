@@ -22,14 +22,14 @@ _ACTION_VERBS = ("abre", "abrir", "inicia", "iniciar", "ejecuta", "ejecutar",
 
 def _looks_like_command(text: str) -> bool:
     normalized = re.sub(r"[^a-z0-9áéíóúüñ ]", " ", text.casefold())
-    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    normalized = re.sub(r"\s+", " ", normalized).strip()
     for verb in _ACTION_VERBS:
         if normalized.startswith(verb + " "):
             target = normalized[len(verb):].strip()
             if target.startswith("la "):
                 target = target[3:]
             return any(target == app or target.startswith(app + " ") for app in _APP_NAMES)
-    return bool(re.search(r"\\b(qué hora|que hora|hora es|dime la hora)\\b", normalized))
+    return bool(re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", normalized))
 
 
 
