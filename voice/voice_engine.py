@@ -6,6 +6,8 @@ La generación ocurre en un hilo separado; requiere conexión a internet.
 from __future__ import annotations
 
 import asyncio
+import gc
+import io
 import queue
 import re
 import tempfile
@@ -177,7 +179,10 @@ class VoiceEngine:
                             cancelled = generation != self._generation
                         if cancelled or not self.enabled:
                             break
-                        sound = pygame.mixer.Sound(str(audio_file))
+                        # Lee el MP3 y cierra el archivo antes de decodificarlo.
+                        # SDL_mixer ya no conserva un handle al archivo temporal.
+                        audio_bytes = audio_file.read_bytes()
+                        sound = pygame.mixer.Sound(file=io.BytesIO(audio_bytes))
                         channel.play(sound)
                         # Una interrupción detiene también la reproducción actual.
                         while channel.get_busy():
@@ -187,6 +192,12 @@ class VoiceEngine:
                                 channel.stop()
                                 break
                             time.sleep(0.04)
+                        channel.stop()
+                        del sound
+                        del audio_bytes
+                    # Libera cualquier referencia de SDL/Python antes de borrar el directorio.
+                    channel.stop()
+                    gc.collect()
             except Exception as exc:
                 self.error = str(exc)
                 time.sleep(0.15)
