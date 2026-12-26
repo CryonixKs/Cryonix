@@ -20,6 +20,8 @@ from reactions.theme_dialogues import ThemeDialogues
 from reactions.language_glitch import LanguageGlitch
 from reactions.story_teller import StoryTeller
 from voice.voice_engine import VoiceEngine
+from assistant.desktop_assistant import DesktopAssistant
+from assistant.voice_listener import VoiceListener, AssistantRuntime
 from audio.theme_soundscape import ThemeSoundscape
 from settings.settings_manager import SettingsManager
 from testing.hostile_takeover import HostileTakeover
@@ -744,6 +746,11 @@ def main():
     compact = bool(ajustes.get("compact_mode", False))
     window_modes = WindowModes()
     notification_overlay = NotificationOverlay()
+    # El micrófono permanece apagado hasta que el usuario active el asistente.
+    assistant_core = DesktopAssistant()
+    assistant_runtime = AssistantRuntime(assistant_core)
+    assistant_listener = VoiceListener(assistant_runtime.submit)
+    assistant_voice_active = False
     if compact:
         pygame.display.set_mode((380, 300), pygame.NOFRAME)
         ojo = Escena(380, 300)
@@ -811,6 +818,37 @@ def main():
                 ajustes.set("compact_clickthrough", activo)
                 aviso_travesura = "CLICK-THROUGH ACTIVADO" if activo else "CLICK-THROUGH DESACTIVADO"
                 aviso_hasta = time.time() + 2.5
+        assistant_hotkey = window_modes.poll_assistant_hotkeys()
+        if assistant_hotkey == "toggle":
+            if assistant_voice_active:
+                assistant_listener.stop()
+                assistant_voice_active = False
+                aviso_travesura = "ASISTENTE // MICRÓFONO DESACTIVADO"
+            elif assistant_listener.start():
+                assistant_voice_active = True
+                aviso_travesura = "ASISTENTE // ESCUCHANDO: DI «CRYONIX»"
+            else:
+                aviso_travesura = "ASISTENTE // NO SE PUDO INICIAR EL MICRÓFONO"
+                if assistant_listener.error:
+                    print("[Cryonix Assistant] " + assistant_listener.error)
+            aviso_hasta = time.time() + 4.0
+        elif assistant_hotkey == "push_to_talk":
+            if assistant_voice_active:
+                assistant_listener.request_push_to_talk()
+                aviso_travesura = "ASISTENTE // TE ESCUCHO, HABLA AHORA"
+            else:
+                aviso_travesura = "ASISTENTE // ACTÍVALO CON CTRL+ALT+ESPACIO"
+            aviso_hasta = time.time() + 3.0
+        assistant_result = assistant_runtime.poll()
+        if assistant_result:
+            dialogos.ultima = assistant_result.text
+            dialogos._idioma_procesado = None
+            dialogos.hasta = time.time() + 12.0
+            dialogos.siguiente = time.time() + 14.0
+            dialogos.es_historia = False
+            ultimo_hablado = ""
+            memoria.record_event("assistant_" + str((assistant_result.data or {}).get("intent", "response")))
+            memoria.record_dialogue(assistant_result.text)
         ahora = time.time()
         spotify_state = spotify.snapshot()
         dt, antes = min(.1, ahora - antes), ahora
@@ -862,7 +900,7 @@ def main():
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 if hostile.handle_close_attempt():
-                    cam.apagar(); notification_overlay.close(); window_modes.close(); pygame.quit(); return
+                    assistant_listener.close(); cam.apagar(); notification_overlay.close(); window_modes.close(); pygame.quit(); return
                 hostile_prank_until = ahora + 1.2
                 aviso_travesura = "NO. TODAVÍA NO."
                 aviso_hasta = ahora + 3.0
@@ -1414,6 +1452,7 @@ def main():
         pygame.display.flip()
         reloj.tick(30)
 
+    assistant_listener.close()
     sonidos_tema.close()
     voz.close()
 
