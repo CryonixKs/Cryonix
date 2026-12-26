@@ -1,0 +1,172 @@
+"""Núcleo inicial del asistente de escritorio de Cryonix.
+
+No depende de IA generativa: clasifica comandos conocidos, consulta la hora,
+abre aplicaciones permitidas y consulta Wikipedia sin abrir el navegador.
+Las preguntas desconocidas se identifican como tales; no inventa respuestas.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import urllib.parse
+import urllib.request
+import webbrowser
+from dataclasses import dataclass
+from datetime import datetime
+
+
+APP_ALIASES = {
+    "spotify": ("Spotify", "Spotify.exe"),
+    "bloc de notas": ("Notepad", "notepad.exe"),
+    "notepad": ("Notepad", "notepad.exe"),
+    "calculadora": ("Calculator", "calc.exe"),
+    "calc": ("Calculator", "calc.exe"),
+    "paint": ("Paint", "mspaint.exe"),
+    "explorador": ("Explorador de archivos", "explorer.exe"),
+    "explorador de archivos": ("Explorador de archivos", "explorer.exe"),
+}
+
+THEME_LINES = {
+    "original": {
+        "prefix": ("Claro, mira.", "A ver, encontré esto.", "¡Buena pregunta!"),
+        "suffix": ("¿Quieres que busque algo más?", "Listo. Sin abrir ventanas innecesarias."),
+    },
+    "vigilia": {
+        "prefix": ("He localizado la información.", "La señal es clara.", "Observa este dato."),
+        "suffix": ("La información queda registrada.", "Seguiré atento."),
+    },
+    "angel": {
+        "prefix": ("Por supuesto.", "Con gusto. Encontré esto.", "Claro, te explico."),
+        "suffix": ("Espero que te sea útil.", "Aquí tienes la respuesta."),
+    },
+    "relojero": {
+        "prefix": ("Consulta completada.", "He ordenado los datos.", "Un instante: resultado calculado."),
+        "suffix": ("Registro actualizado.", "Todo está en orden."),
+    },
+    "glitch": {
+        "prefix": ("RESULTADO ENCONTRADO //", "Búsqueda completada. 0 errores... creo.", "Paquete de información recibido."),
+        "suffix": ("FIN DEL REPORTE //", "No era un bug. Era curiosidad."),
+    },
+}
+
+
+@dataclass
+class AssistantResult:
+    text: str
+    action: str = "answer"
+    data: dict | None = None
+
+
+class DesktopAssistant:
+    """Enrutador local y deliberadamente limitado de intenciones."""
+
+    def __init__(self, timeout: float = 7.0):
+        self.timeout = timeout
+        self.pending_close: tuple[str, str] | None = None
+
+    @staticmethod
+    def _clean(text: str) -> str:
+        text = re.sub(r"\s+", " ", str(text)).strip()
+        return re.sub(r"^(oye\s+)?cryonix[, ]*", "", text, flags=re.I).strip(" .!?")
+
+    @staticmethod
+    def _style(text: str, theme: str) -> str:
+        profile = THEME_LINES.get(theme, THEME_LINES["original"])
+        # La respuesta factual permanece intacta; el tema solo aporta voz narrativa.
+        import random
+        return f"{random.choice(profile['prefix'])} {text} {random.choice(profile['suffix'])}"
+
+    def handle(self, raw_text: str, theme: str = "original") -> AssistantResult:
+        query = self._clean(raw_text)
+        low = query.casefold()
+        if not query:
+            return AssistantResult("No he recibido ningún comando.")
+
+        # Hora local del equipo: funciona sin Internet.
+        if re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", low):
+            now = datetime.now().astimezone()
+            answer = f"Son las {now:%H:%M}."
+            return AssistantResult(self._style(answer, theme), data={"intent": "time"})
+
+        # Abrir aplicaciones de una lista explícita; no ejecuta comandos arbitrarios.
+        match = re.search(r"\b(?:abre|abrir|inicia|iniciar|ejecuta)\s+(?:la\s+)?(.+)$", low)
+        if match:
+            target = match.group(1).strip(" .!?")
+            if target in ("navegador", "chrome", "google", "internet", "el navegador"):
+                return AssistantResult(
+                    "¿Qué quieres investigar? Puedo buscarlo sin abrir el navegador o abrir la búsqueda si me lo pides.",
+                    data={"intent": "browser_choice"},
+                )
+            app = APP_ALIASES.get(target)
+            if app:
+                try:
+                    if os.name == "nt":
+                        os.startfile(app[1])
+                    else:
+                        subprocess.Popen([app[1]])
+                    return AssistantResult(self._style(f"He abierto {app[0]}.", theme),
+                                            action="open_app", data={"app": target})
+                except OSError:
+                    return AssistantResult(f"No pude abrir {app[0]}. Comprueba que esté instalado.")
+
+        # El navegador solo se abre si el usuario lo solicita explícitamente.
+        browser_match = re.search(
+            r"\b(?:abre|abrir)\s+(?:el\s+)?(?:navegador|chrome|google)\s+(?:y\s+)?(?:busca|investiga)\s+(.+)$",
+            low,
+        )
+        if browser_match:
+            term = query[query.casefold().find(browser_match.group(1)):].strip()
+            url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(term)
+            webbrowser.open(url)
+            return AssistantResult(self._style(f"He abierto una búsqueda sobre {term}.", theme),
+                                    action="open_browser", data={"query": term})
+
+        # Preguntas factuales: consulta Wikipedia en segundo plano, sin lanzar navegador.
+        question = re.sub(r"^(quién es|quien es|qué es|que es|cómo funciona|como funciona|cuéntame sobre|cuentame sobre)\s+", "", query, flags=re.I)
+        if question and (query.endswith("?") or low.startswith(("qué es", "que es", "quién es", "quien es", "cómo funciona", "como funciona", "cuéntame sobre", "cuentame sobre"))):
+            result = self._wikipedia_answer(question)
+            if result:
+                answer, source_url = result
+                return AssistantResult(self._style(answer, theme), data={
+                    "intent": "knowledge", "source": source_url, "query": question,
+                })
+            return AssistantResult(
+                self._style("No encontré una respuesta fiable ahora mismo. Si quieres, puedo abrir una búsqueda para investigarlo.", theme),
+                data={"intent": "knowledge_unavailable", "query": question},
+            )
+
+        return AssistantResult(
+            "Todavía no tengo una acción para esa solicitud. Puedo consultar la hora, abrir algunas aplicaciones o responder preguntas informativas.",
+            data={"intent": "unknown"},
+        )
+
+    def _wikipedia_answer(self, query: str) -> tuple[str, str] | None:
+        endpoint = "https://es.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "query", "generator": "search", "gsrsearch": query,
+            "gsrlimit": 1, "prop": "extracts", "exintro": 1,
+            "explaintext": 1, "exchars": 900, "format": "json",
+        })
+        request = urllib.request.Request(endpoint, headers={"User-Agent": "CryonixDesktopAssistant/0.1"})
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            pages = payload.get("query", {}).get("pages", {})
+            if not pages:
+                return None
+            page = next(iter(pages.values()))
+            extract = re.sub(r"\s+", " ", page.get("extract", "")).strip()
+            if len(extract) < 40:
+                return None
+            url = "https://es.wikipedia.org/?curid=" + str(page["pageid"])
+            return extract, url
+        except (OSError, ValueError, KeyError, StopIteration):
+            return None
+
+    def open_source(self, result: AssistantResult) -> bool:
+        """Abre la fuente solo tras una petición explícita del usuario."""
+        source = (result.data or {}).get("source")
+        if not source:
+            return False
+        return bool(webbrowser.open(source))
