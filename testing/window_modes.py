@@ -12,7 +12,12 @@ class WindowModes:
         self._old_exstyle = None
         self._hotkey_registered = False
         self._assistant_hotkeys_registered = False
+        self._assistant_toggle_registered = False
+        self._assistant_ptt_registered = False
         self._pending_assistant_hotkey = None
+        self._fallback_toggle_down = False
+        self._fallback_ptt_down = False
+        self.hotkey_status = "No disponible"
         self._maximized = False
         if sys.platform == "win32":
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -28,10 +33,13 @@ class WindowModes:
             if self._hotkey_registered:
                 self._user32.UnregisterHotKey(old, 0xC709)
                 self._hotkey_registered = False
-            if self._assistant_hotkeys_registered:
+            if self._assistant_toggle_registered:
                 self._user32.UnregisterHotKey(old, 0xC710)
+                self._assistant_toggle_registered = False
+            if self._assistant_ptt_registered:
                 self._user32.UnregisterHotKey(old, 0xC711)
-                self._assistant_hotkeys_registered = False
+                self._assistant_ptt_registered = False
+            self._assistant_hotkeys_registered = False
         self.hwnd = None
         self._window_handle()
         if self.hwnd:
@@ -40,9 +48,25 @@ class WindowModes:
                 self.hwnd, 0xC709, 0x0002 | 0x0001, 0x78
             ))
             # Ctrl+Alt+Space activa/desactiva escucha; Ctrl+Alt+F10 es pulsar-para-hablar.
-            toggle_ok = self._user32.RegisterHotKey(self.hwnd, 0xC710, 0x0002 | 0x0001, 0x20)
-            ptt_ok = self._user32.RegisterHotKey(self.hwnd, 0xC711, 0x0002 | 0x0001, 0x79)
+            # MOD_NOREPEAT evita múltiples activaciones al mantener la tecla.
+            modifiers = 0x0002 | 0x0001 | 0x4000
+            toggle_ok = bool(self._user32.RegisterHotKey(self.hwnd, 0xC710, modifiers, 0x20))
+            toggle_error = ctypes.get_last_error() if not toggle_ok else 0
+            ptt_ok = bool(self._user32.RegisterHotKey(self.hwnd, 0xC711, modifiers, 0x79))
+            ptt_error = ctypes.get_last_error() if not ptt_ok else 0
+            self._assistant_toggle_registered = toggle_ok
+            self._assistant_ptt_registered = ptt_ok
             self._assistant_hotkeys_registered = bool(toggle_ok and ptt_ok)
+            self.hotkey_status = (
+                f"Ctrl+Alt+Space: {'OK' if toggle_ok else 'fallback'}; "
+                f"Ctrl+Alt+F10: {'OK' if ptt_ok else 'fallback'}"
+            )
+            if not toggle_ok or not ptt_ok:
+                print(
+                    "[Cryonix Assistant] Registro de atajos parcial: "
+                    f"Space error={toggle_error}, F10 error={ptt_error}. "
+                    "Se usará detección alternativa."
+                )
         return bool(self.hwnd)
 
     def _configure_api(self):
@@ -59,6 +83,8 @@ class WindowModes:
         u.SendMessageW.restype = ctypes.c_ssize_t
         u.RegisterHotKey.argtypes = [w.HWND, ctypes.c_int, w.UINT, w.UINT]
         u.RegisterHotKey.restype = w.BOOL
+        u.GetAsyncKeyState.argtypes = [ctypes.c_int]
+        u.GetAsyncKeyState.restype = ctypes.c_short
         u.UnregisterHotKey.argtypes = [w.HWND, ctypes.c_int]
         u.UnregisterHotKey.restype = w.BOOL
         u.PeekMessageW.argtypes = [ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT, w.UINT]
@@ -149,19 +175,37 @@ class WindowModes:
         return False
 
     def poll_assistant_hotkeys(self):
-        """Devuelve 'toggle', 'push_to_talk' o None para los atajos del asistente."""
+        """Devuelve 'toggle', 'push_to_talk' o None; incluye fallback si Windows no registró el atajo."""
         if self._pending_assistant_hotkey:
             pending, self._pending_assistant_hotkey = self._pending_assistant_hotkey, None
             return pending
         if sys.platform != "win32" or not self.hwnd:
             return None
+
         msg = ctypes.wintypes.MSG()
         found = self._user32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0x0312, 0x0312, 0x0001)
-        if not found:
-            return None
-        if msg.wParam == 0xC710:
+        if found:
+            if msg.wParam == 0xC710:
+                return "toggle"
+            if msg.wParam == 0xC711:
+                return "push_to_talk"
+
+        # Fallback global: solo consulta las teclas cuyo RegisterHotKey falló.
+        ctrl = bool(self._user32.GetAsyncKeyState(0x11) & 0x8000)
+        alt = bool(self._user32.GetAsyncKeyState(0x12) & 0x8000)
+        space = bool(self._user32.GetAsyncKeyState(0x20) & 0x8000)
+        f10 = bool(self._user32.GetAsyncKeyState(0x79) & 0x8000)
+        chord = ctrl and alt
+
+        toggle_now = chord and space and not self._assistant_toggle_registered
+        ptt_now = chord and f10 and not self._assistant_ptt_registered
+        toggle_edge = toggle_now and not self._fallback_toggle_down
+        ptt_edge = ptt_now and not self._fallback_ptt_down
+        self._fallback_toggle_down = toggle_now
+        self._fallback_ptt_down = ptt_now
+        if toggle_edge:
             return "toggle"
-        if msg.wParam == 0xC711:
+        if ptt_edge:
             return "push_to_talk"
         return None
 
