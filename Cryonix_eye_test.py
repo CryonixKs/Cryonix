@@ -751,7 +751,6 @@ def main():
     assistant_runtime = AssistantRuntime(assistant_core)
     assistant_listener = VoiceListener(lambda command: assistant_runtime.submit(command, tema_nombre))
     assistant_voice_active = False
-    print("[Cryonix Assistant] Atajos: " + window_modes.hotkey_status)
     assistant_reply_text = ""
     assistant_reply_until = 0.0
     if compact:
@@ -759,6 +758,7 @@ def main():
         ojo = Escena(380, 300)
         window_modes.refresh_window_handle()
         window_modes.place_compact()
+    print("[Cryonix Assistant] Atajos: " + window_modes.hotkey_status)
     if ajustes.get("compact_pinned", False) and compact:
         window_modes.set_pinned(True)
     if ajustes.get("compact_clickthrough", False) and compact:
