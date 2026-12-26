@@ -160,7 +160,7 @@ class DesktopAssistant:
 
         # Consultas informativas: acepta preguntas naturales y búsquedas explícitas.
         search_match = re.match(
-            r"^(?:busca(?:me)?|buscar|investiga|consulta|informaci[oó]n sobre|quiero informaci[oó]n sobre)\\s+(.+)$",
+            r"^(?:busca(?:me)?|buscar|investiga|consulta|informaci[oó]n sobre|quiero informaci[oó]n sobre)\s+(.+)$",
             query, flags=re.I
         )
         polite_prefixes = (
@@ -201,7 +201,7 @@ class DesktopAssistant:
                 r"^(?:quién es|quien es|qué es|que es|cómo funciona|como funciona|"
                 r"cómo funcionan|como funcionan|qué significa|que significa|"
                 r"qué quiere decir|que quiere decir|para qué sirve|para que sirve|"
-                r"cuéntame sobre|cuentame sobre)\\s+",
+                r"cuéntame sobre|cuentame sobre)\s+",
                 "", question, flags=re.I
             ).strip()
             result = self._wikipedia_answer(question)
