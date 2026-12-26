@@ -95,29 +95,26 @@ class VoiceListener:
             return
         print(f"[Cryonix Mic] Texto reconocido: {transcript!r}")
 
-        now = time.monotonic()
-        with self._lock:
-            forced = now <= self._push_until
-            if forced:
-                self._push_until = 0.0
-                self._awaiting_until = 0.0
-            else:
-                wake = _WAKE.search(transcript)
-                if wake:
-                    remainder = (transcript[:wake.start()] + " " + transcript[wake.end():]).strip(" ,.!? ")
-                    if remainder:
-                        command = remainder
-                    else:
-                        self._awaiting_until = now + 8.0
-                        return
-                elif now <= self._awaiting_until:
-                    command = transcript
-                    self._awaiting_until = 0.0
-                else:
-                    return
-        if forced:
+        # Al activar el micrófono con Ctrl+Alt+Space, el usuario ya dio
+        # permiso explícito para escuchar comandos. La palabra Cryonix queda
+        # como opcional; no descartamos frases como "abre Spotify".
+        wake = _WAKE.search(transcript)
+        if wake:
+            command = (transcript[:wake.start()] + " " + transcript[wake.end():]).strip(" ,.!? ")
+            if not command:
+                # Si solo dijo el nombre, aceptar el siguiente fragmento.
+                with self._lock:
+                    self._awaiting_until = time.monotonic() + 8.0
+                return
+        else:
             command = transcript
-        self.on_command(command)
+            with self._lock:
+                if time.monotonic() <= self._awaiting_until:
+                    self._awaiting_until = 0.0
+
+        if command:
+            print(f"[Cryonix Mic] Enviando comando: {command!r}")
+            self.on_command(command)
 
     def close(self) -> None:
         self.stop()
