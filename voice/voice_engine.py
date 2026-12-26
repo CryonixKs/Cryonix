@@ -65,6 +65,8 @@ class VoiceEngine:
         return self._speaking.is_set() or not self._queue.empty()
 
     def stop(self) -> None:
+        # Interrumpe el audio en el acto, incluso si Edge TTS está generando
+        # otro segmento en segundo plano.
         with self._queue_lock:
             while True:
                 try:
@@ -72,6 +74,12 @@ class VoiceEngine:
                 except queue.Empty:
                     break
             self._speaking.clear()
+        try:
+            import pygame
+            if pygame.mixer.get_init() and pygame.mixer.get_num_channels() > 7:
+                pygame.mixer.Channel(7).stop()
+        except Exception:
+            pass
         if self._thread and self._thread.is_alive():
             self._queue.put(("stop", None))
 
