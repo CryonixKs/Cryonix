@@ -12,6 +12,7 @@ class WindowModes:
         self._old_exstyle = None
         self._hotkey_registered = False
         self._assistant_hotkeys_registered = False
+        self._pending_assistant_hotkey = None
         self._maximized = False
         if sys.platform == "win32":
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -137,10 +138,21 @@ class WindowModes:
             return False
         msg = ctypes.wintypes.MSG()
         found = self._user32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0x0312, 0x0312, 0x0001)
-        return bool(found and msg.wParam == 0xC709)
+        if not found:
+            return False
+        if msg.wParam == 0xC709:
+            return True
+        if msg.wParam == 0xC710:
+            self._pending_assistant_hotkey = "toggle"
+        elif msg.wParam == 0xC711:
+            self._pending_assistant_hotkey = "push_to_talk"
+        return False
 
     def poll_assistant_hotkeys(self):
         """Devuelve 'toggle', 'push_to_talk' o None para los atajos del asistente."""
+        if self._pending_assistant_hotkey:
+            pending, self._pending_assistant_hotkey = self._pending_assistant_hotkey, None
+            return pending
         if sys.platform != "win32" or not self.hwnd:
             return None
         msg = ctypes.wintypes.MSG()
