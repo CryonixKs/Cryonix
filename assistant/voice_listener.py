@@ -29,7 +29,16 @@ def _looks_like_command(text: str) -> bool:
             if target.startswith("la "):
                 target = target[3:]
             return any(target == app or target.startswith(app + " ") for app in _APP_NAMES)
-    return bool(re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", normalized))
+    if re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", normalized):
+        return True
+    # Preguntas y búsquedas informativas pueden pasar sin decir "Cryonix".
+    info_starts = (
+        "qué es ", "que es ", "quién es ", "quien es ",
+        "cómo funciona ", "como funciona ", "por qué ", "porque ",
+        "cuéntame sobre ", "cuentame sobre ", "busca ",
+        "buscar ", "investiga ", "información sobre ", "informacion sobre ",
+    )
+    return normalized.startswith(info_starts)
 
 
 
