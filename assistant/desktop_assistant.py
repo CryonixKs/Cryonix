@@ -90,6 +90,18 @@ class DesktopAssistant:
             answer = f"Son las {now:%H:%M}."
             return AssistantResult(self._style(answer, theme), data={"intent": "time"})
 
+        # El navegador solo se abre si el usuario lo solicita explícitamente.
+        browser_match = re.search(
+            r"\b(?:abre|abrir)\s+(?:el\s+)?(?:navegador|chrome|google)\s+(?:y\s+)?(?:busca|investiga)\s+(.+)$",
+            low,
+        )
+        if browser_match:
+            term = query[query.casefold().find(browser_match.group(1)):].strip()
+            url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(term)
+            webbrowser.open(url)
+            return AssistantResult(self._style(f"He abierto una búsqueda sobre {term}.", theme),
+                                    action="open_browser", data={"query": term})
+
         # Abrir aplicaciones de una lista explícita; no ejecuta comandos arbitrarios.
         match = re.search(r"\b(?:abre|abrir|inicia|iniciar|ejecuta)\s+(?:la\s+)?(.+)$", low)
         if match:
@@ -111,17 +123,7 @@ class DesktopAssistant:
                 except OSError:
                     return AssistantResult(f"No pude abrir {app[0]}. Comprueba que esté instalado.")
 
-        # El navegador solo se abre si el usuario lo solicita explícitamente.
-        browser_match = re.search(
-            r"\b(?:abre|abrir)\s+(?:el\s+)?(?:navegador|chrome|google)\s+(?:y\s+)?(?:busca|investiga)\s+(.+)$",
-            low,
-        )
-        if browser_match:
-            term = query[query.casefold().find(browser_match.group(1)):].strip()
-            url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(term)
-            webbrowser.open(url)
-            return AssistantResult(self._style(f"He abierto una búsqueda sobre {term}.", theme),
-                                    action="open_browser", data={"query": term})
+
 
         # Preguntas factuales: consulta Wikipedia en segundo plano, sin lanzar navegador.
         question = re.sub(r"^(quién es|quien es|qué es|que es|cómo funciona|como funciona|cuéntame sobre|cuentame sobre)\s+", "", query, flags=re.I)
