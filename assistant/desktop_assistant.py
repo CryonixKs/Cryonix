@@ -158,20 +158,52 @@ class DesktopAssistant:
 
 
 
-        # Consultas informativas y búsquedas: consulta Wikipedia sin abrir navegador.
-        # "Busca ..." e "investiga ..." usan el mismo buscador interno.
-        search_match = re.match(r"^(?:busca|buscar|investiga|informaci[oó]n sobre)\s+(.+)$", query, flags=re.I)
-        info_prefixes = (
-            "quién es", "quien es", "qué es", "que es",
-            "cómo funciona", "como funciona", "cómo funcionan", "como funcionan", "por qué", "porque",
-            "cuéntame sobre", "cuentame sobre",
+        # Consultas informativas: acepta preguntas naturales y búsquedas explícitas.
+        search_match = re.match(
+            r"^(?:busca(?:me)?|buscar|investiga|consulta|informaci[oó]n sobre|quiero informaci[oó]n sobre)\\s+(.+)$",
+            query, flags=re.I
         )
-        question = search_match.group(1).strip() if search_match else re.sub(
-            r"^(quién es|quien es|qué es|que es|cómo funciona|como funciona|por qué|porque|cuéntame sobre|cuentame sobre)\s+",
-            "", query, flags=re.I
+        polite_prefixes = (
+            "me puedes decir ", "puedes decirme ", "me explicas ",
+            "puedes explicarme ", "quiero saber ", "necesito saber ",
+            "explícame ", "explicame ", "explícanos ", "explicanos ",
+            "dime ", "háblame de ", "hablame de ", "cuéntame ",
+            "cuentame ", "sabes algo de ",
         )
-        is_info_query = bool(search_match) or low.startswith(info_prefixes) or query.endswith("?")
+        cleaned_question = query
+        for prefix in polite_prefixes:
+            if low.startswith(prefix):
+                cleaned_question = query[len(prefix):].strip()
+                break
+
+        question_prefixes = (
+            "quién ", "quien ", "qué ", "que ", "cómo ", "como ",
+            "cuándo ", "cuando ", "dónde ", "donde ", "cuál ", "cual ",
+            "cuáles ", "cuales ", "cuánto ", "cuanto ", "cuánta ", "cuanta ",
+            "por qué ", "porque ", "para qué ", "para que ",
+            "qué significa ", "que significa ", "qué quiere decir ",
+            "que quiere decir ", "para qué sirve ", "para que sirve ",
+            "cómo se usa ", "como se usa ", "diferencia entre ",
+            "cuál es la diferencia ", "cual es la diferencia ",
+            "ventajas de ", "desventajas de ", "compara ",
+        )
+        question = search_match.group(1).strip() if search_match else cleaned_question
+        cleaned_low = question.casefold()
+        is_info_query = (
+            bool(search_match)
+            or cleaned_low.startswith(question_prefixes)
+            or query.endswith("?")
+            or low.startswith(polite_prefixes)
+        )
         if question and is_info_query:
+            # Retira el inicio interrogativo para mejorar el término de búsqueda.
+            question = re.sub(
+                r"^(?:quién es|quien es|qué es|que es|cómo funciona|como funciona|"
+                r"cómo funcionan|como funcionan|qué significa|que significa|"
+                r"qué quiere decir|que quiere decir|para qué sirve|para que sirve|"
+                r"cuéntame sobre|cuentame sobre)\\s+",
+                "", question, flags=re.I
+            ).strip()
             result = self._wikipedia_answer(question)
             if result:
                 answer, source_url = result
@@ -180,7 +212,7 @@ class DesktopAssistant:
                     "intent": "knowledge", "source": source_url, "query": question,
                 })
             return AssistantResult(
-                self._style("No encontré una respuesta fiable ahora mismo. Si quieres, puedo abrir una búsqueda para investigarlo.", theme),
+                self._style("No encontré una respuesta fiable ahora mismo. Puedes reformular la pregunta o pedirme que abra una búsqueda web.", theme),
                 data={"intent": "knowledge_unavailable", "query": question},
             )
 
