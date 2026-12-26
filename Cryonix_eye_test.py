@@ -830,26 +830,29 @@ def main():
                 assistant_reply_until = 0.0
                 aviso_travesura = "ASISTENTE // MICRÓFONO DESACTIVADO"
                 notification_overlay.show("MICRÓFONO DESACTIVADO // CRYONIX VUELVE A HABLAR", 3.5)
-            elif assistant_listener.start():
-                assistant_voice_active = True
-                assistant_reply_text = ""
-                assistant_reply_until = 0.0
+            else:
+                # Primero corta cualquier voz y diálogo: no debe hablar mientras
+                # el micrófono calibra ni competir con lo que el usuario diga.
                 voz.stop()
                 dialogos.ultima = ""
                 dialogos.hasta = 0.0
                 dialogos.es_historia = False
                 ultimo_hablado = ""
+                assistant_reply_text = ""
+                assistant_reply_until = 0.0
                 notification_overlay.hide()
-                if not ajustes.get("voice_enabled", False):
-                    ajustes.set("voice_enabled", True)
-                    threading.Thread(target=voz.set_enabled, args=(True,), daemon=True).start()
-                aviso_travesura = "MICRÓFONO ACTIVADO // TE ESCUCHO"
-                notification_overlay.show("MICRÓFONO ACTIVADO // DI «CRYONIX» Y TE ESCUCHO", 5.0)
-            else:
-                aviso_travesura = "ASISTENTE // NO SE PUDO INICIAR EL MICRÓFONO"
-                notification_overlay.show("NO SE PUDO ACTIVAR EL MICRÓFONO", 4.0)
-                if assistant_listener.error:
-                    print("[Cryonix Assistant] " + assistant_listener.error)
+                if assistant_listener.start():
+                    assistant_voice_active = True
+                    if not ajustes.get("voice_enabled", False):
+                        ajustes.set("voice_enabled", True)
+                        threading.Thread(target=voz.set_enabled, args=(True,), daemon=True).start()
+                    aviso_travesura = "MICRÓFONO ACTIVADO // TE ESCUCHO"
+                    notification_overlay.show("MICRÓFONO ACTIVADO // DI «CRYONIX» Y TE ESCUCHO", 5.0)
+                else:
+                    aviso_travesura = "ASISTENTE // NO SE PUDO INICIAR EL MICRÓFONO"
+                    notification_overlay.show("NO SE PUDO ACTIVAR EL MICRÓFONO", 4.0)
+                    if assistant_listener.error:
+                        print("[Cryonix Assistant] " + assistant_listener.error)
             aviso_hasta = time.time() + 4.0
         elif assistant_hotkey == "push_to_talk":
             if assistant_voice_active:
@@ -1491,15 +1494,37 @@ def main():
             notification_overlay.show(notification_overlay.current_text, 1.0)
         elif not texto_actual or ahora >= dialogos.hasta:
             ultimo_hablado = ""
-        notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
+        # Mientras escucha, no ocultes la confirmación por tener Cryonix enfocado.
+        notification_overlay.update(
+            focused=window_modes.is_focused() and not assistant_voice_active
+            and ahora >= notificacion_forzada_hasta
+        )
         if assistant_voice_active:
-            # Indicador persistente: no depende de que la notificación flotante siga visible.
-            estado_mic = ui.render("MICRÓFONO ACTIVO  //  DI «CRYONIX»", True, (120, 255, 205))
-            fondo_mic = pygame.Surface((estado_mic.get_width()+22, 28), pygame.SRCALPHA)
-            pygame.draw.rect(fondo_mic, (5, 24, 27, 220), fondo_mic.get_rect(), border_radius=8)
-            pygame.draw.rect(fondo_mic, (55, 220, 175, 210), fondo_mic.get_rect(), 1, border_radius=8)
-            fondo_mic.blit(estado_mic, (11, 6))
-            pantalla.blit(fondo_mic, (max(8, W-fondo_mic.get_width()-12), 12))
+            # Panel persistente y animado: deja claro que Cryonix interrumpió
+            # sus diálogos y está esperando la voz del usuario.
+            pulso_mic = 0.5 + 0.5 * math.sin(ahora * 5.5)
+            panel_w, panel_h = min(W - 20, 330), 76
+            panel_x = (W - panel_w) // 2
+            panel_y = max(22, H - panel_h - 18)
+            panel = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
+            pygame.draw.rect(panel, (4, 18, 22, 235), (0, 0, panel_w, panel_h), border_radius=13)
+            pygame.draw.rect(
+                panel, (int(45 + 55 * pulso_mic), 235, 185, 245),
+                (0, 0, panel_w, panel_h), 2, border_radius=13
+            )
+            mic_cx, mic_cy = 27, panel_h // 2
+            pygame.draw.circle(panel, (25, 90, 78, 220), (mic_cx, mic_cy), 17 + int(3 * pulso_mic), 1)
+            pygame.draw.rect(panel, (125, 255, 215), (mic_cx - 4, mic_cy - 11, 8, 19), border_radius=4)
+            pygame.draw.arc(panel, (125, 255, 215), (mic_cx - 10, mic_cy - 5, 20, 23), math.pi, math.tau, 2)
+            pygame.draw.line(panel, (125, 255, 215), (mic_cx, mic_cy + 17), (mic_cx, mic_cy + 22), 2)
+            pygame.draw.line(panel, (125, 255, 215), (mic_cx - 6, mic_cy + 22), (mic_cx + 6, mic_cy + 22), 2)
+            titulo_mic = pygame.font.SysFont("consolas", 15, bold=True).render("ESCUCHANDO", True, (135, 255, 220))
+            detalle_mic = pygame.font.SysFont("consolas", 10, bold=True).render(
+                "DI «CRYONIX» + TU COMANDO", True, (215, 245, 238)
+            )
+            panel.blit(titulo_mic, (55, 17))
+            panel.blit(detalle_mic, (55, 42))
+            pantalla.blit(panel, (panel_x, panel_y))
         pygame.display.flip()
         reloj.tick(30)
 
