@@ -751,6 +751,8 @@ def main():
     assistant_runtime = AssistantRuntime(assistant_core)
     assistant_listener = VoiceListener(lambda command: assistant_runtime.submit(command, tema_nombre))
     assistant_voice_active = False
+    assistant_reply_text = ""
+    assistant_reply_until = 0.0
     if compact:
         pygame.display.set_mode((380, 300), pygame.NOFRAME)
         ojo = Escena(380, 300)
@@ -824,16 +826,28 @@ def main():
             if assistant_voice_active:
                 assistant_listener.stop()
                 assistant_voice_active = False
+                assistant_reply_text = ""
+                assistant_reply_until = 0.0
                 aviso_travesura = "ASISTENTE // MICRÓFONO DESACTIVADO"
+                notification_overlay.show("MICRÓFONO DESACTIVADO // CRYONIX VUELVE A HABLAR", 3.5)
             elif assistant_listener.start():
                 assistant_voice_active = True
-                # Al activar el asistente, habilita también la respuesta hablada.
+                assistant_reply_text = ""
+                assistant_reply_until = 0.0
+                voz.stop()
+                dialogos.ultima = ""
+                dialogos.hasta = 0.0
+                dialogos.es_historia = False
+                ultimo_hablado = ""
+                notification_overlay.hide()
                 if not ajustes.get("voice_enabled", False):
                     ajustes.set("voice_enabled", True)
                     threading.Thread(target=voz.set_enabled, args=(True,), daemon=True).start()
-                aviso_travesura = "ASISTENTE // ESCUCHANDO: DI «CRYONIX»"
+                aviso_travesura = "MICRÓFONO ACTIVADO // TE ESCUCHO"
+                notification_overlay.show("MICRÓFONO ACTIVADO // DI «CRYONIX» Y TE ESCUCHO", 5.0)
             else:
                 aviso_travesura = "ASISTENTE // NO SE PUDO INICIAR EL MICRÓFONO"
+                notification_overlay.show("NO SE PUDO ACTIVAR EL MICRÓFONO", 4.0)
                 if assistant_listener.error:
                     print("[Cryonix Assistant] " + assistant_listener.error)
             aviso_hasta = time.time() + 4.0
@@ -841,6 +855,7 @@ def main():
             if assistant_voice_active:
                 assistant_listener.request_push_to_talk()
                 aviso_travesura = "ASISTENTE // TE ESCUCHO, HABLA AHORA"
+                notification_overlay.show("TE ESCUCHO // HABLA AHORA", 3.0)
             else:
                 aviso_travesura = "ASISTENTE // ACTÍVALO CON CTRL+ALT+ESPACIO"
             aviso_hasta = time.time() + 3.0
@@ -848,7 +863,9 @@ def main():
         if assistant_result:
             dialogos.ultima = assistant_result.text
             dialogos._idioma_procesado = None
-            dialogos.hasta = time.time() + 12.0
+            assistant_reply_text = assistant_result.text
+            assistant_reply_until = time.time() + 12.0
+            dialogos.hasta = assistant_reply_until
             dialogos.siguiente = time.time() + 14.0
             dialogos.es_historia = False
             ultimo_hablado = ""
@@ -861,7 +878,7 @@ def main():
         personalidad.update(dt, idle=quieto > 0.7)
         evento, _ = comportamientos.update(tiempo_comportamiento)
         evento_ambiental = ambient.update(tiempo_comportamiento, focused=window_modes.is_focused())
-        if evento_ambiental and ajustes.get("dialogues_enabled", True):
+        if evento_ambiental and ajustes.get("dialogues_enabled", True) and not assistant_voice_active:
             tipo_ambiental, dato_ambiental = evento_ambiental
             dialogos.ultima = dialogos.generar("gaze" if tipo_ambiental == "look_away" else tipo_ambiental)
             dialogos.hasta = ahora + 4.5
@@ -1338,7 +1355,7 @@ def main():
         prueba_manual_activa = ahora < notificacion_forzada_hasta
         if prueba_manual_activa:
             fuera_de_foco_anterior = False
-        elif ajustes.get("dialogues_enabled", True):
+        elif ajustes.get("dialogues_enabled", True) and not assistant_voice_active:
             fuera_de_foco = not window_modes.is_focused()
             if fuera_de_foco:
                 if not fuera_de_foco_anterior:
@@ -1357,10 +1374,10 @@ def main():
                     # Una anécdota conserva su espacio completo; los diálogos normales esperan.
                     if not (getattr(dialogos, "es_historia", False) and ahora < dialogos.hasta):
                         dialogos.es_historia = False
-                        dialogos.actualizar(ahora, busy=voz.is_busy)
+                        dialogos.actualizar(ahora, busy=(voz.is_busy or assistant_voice_active))
                     historia = historias.update(
                         ahora,
-                        busy=(ahora < dialogos.hasta or voz.is_busy)
+                        busy=(ahora < dialogos.hasta or voz.is_busy or assistant_voice_active)
                     )
                     if historia and ajustes.get("dialogues_enabled", True):
                         dialogos.ultima = historia["text"]
@@ -1439,8 +1456,15 @@ def main():
                 pygame.draw.line(pantalla, (255, 130, 175), (63, yb-4), (55, yb+4), 2)
         else:
             dibujar_marco_cryonix(pantalla, ahora)
-        # La voz sigue el texto visible, sin bloquear el hilo gráfico.
-        texto_actual = dialogos.ultima if ajustes.get("dialogues_enabled", True) else ""
+        # El micrófono activo silencia diálogos espontáneos e historias.
+        if assistant_voice_active and ahora >= assistant_reply_until:
+            assistant_reply_text = ""
+            dialogos.ultima = ""
+            dialogos.es_historia = False
+        if assistant_voice_active:
+            texto_actual = assistant_reply_text if ahora < assistant_reply_until else ""
+        else:
+            texto_actual = dialogos.ultima if ajustes.get("dialogues_enabled", True) else ""
         if texto_actual and texto_actual != ultimo_hablado and ahora < dialogos.hasta:
             if ajustes.get("voice_enabled", False):
                 voz.speak(texto_actual)
