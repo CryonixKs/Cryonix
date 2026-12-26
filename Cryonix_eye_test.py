@@ -749,7 +749,7 @@ def main():
     # El micrófono permanece apagado hasta que el usuario active el asistente.
     assistant_core = DesktopAssistant()
     assistant_runtime = AssistantRuntime(assistant_core)
-    assistant_listener = VoiceListener(assistant_runtime.submit)
+    assistant_listener = VoiceListener(lambda command: assistant_runtime.submit(command, tema_nombre))
     assistant_voice_active = False
     if compact:
         pygame.display.set_mode((380, 300), pygame.NOFRAME)
