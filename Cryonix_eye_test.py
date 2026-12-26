@@ -754,6 +754,7 @@ def main():
     if compact:
         pygame.display.set_mode((380, 300), pygame.NOFRAME)
         ojo = Escena(380, 300)
+        window_modes.refresh_window_handle()
         window_modes.place_compact()
     if ajustes.get("compact_pinned", False) and compact:
         window_modes.set_pinned(True)
@@ -826,6 +827,10 @@ def main():
                 aviso_travesura = "ASISTENTE // MICRÓFONO DESACTIVADO"
             elif assistant_listener.start():
                 assistant_voice_active = True
+                # Al activar el asistente, habilita también la respuesta hablada.
+                if not ajustes.get("voice_enabled", False):
+                    ajustes.set("voice_enabled", True)
+                    threading.Thread(target=voz.set_enabled, args=(True,), daemon=True).start()
                 aviso_travesura = "ASISTENTE // ESCUCHANDO: DI «CRYONIX»"
             else:
                 aviso_travesura = "ASISTENTE // NO SE PUDO INICIAR EL MICRÓFONO"
