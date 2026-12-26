@@ -163,7 +163,7 @@ class DesktopAssistant:
         search_match = re.match(r"^(?:busca|buscar|investiga|informaci[oó]n sobre)\s+(.+)$", query, flags=re.I)
         info_prefixes = (
             "quién es", "quien es", "qué es", "que es",
-            "cómo funciona", "como funciona", "por qué", "porque",
+            "cómo funciona", "como funciona", "cómo funcionan", "como funcionan", "por qué", "porque",
             "cuéntame sobre", "cuentame sobre",
         )
         question = search_match.group(1).strip() if search_match else re.sub(
