@@ -14,6 +14,24 @@ from typing import Callable
 
 _WAKE = re.compile(r"\b(?:cryonix|crionix|crayonix|cryo nix)\b", re.I)
 
+# Filtro ligero para no convertir cualquier conversación ambiental en una orden.
+_APP_NAMES = ("spotify", "bloc de notas", "notepad", "calculadora", "calc",
+              "paint", "explorador", "explorador de archivos")
+_ACTION_VERBS = ("abre", "abrir", "inicia", "iniciar", "ejecuta", "ejecutar",
+                 "cierra", "cerrar", "termina", "terminar")
+
+def _looks_like_command(text: str) -> bool:
+    normalized = re.sub(r"[^a-z0-9áéíóúüñ ]", " ", text.casefold())
+    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    for verb in _ACTION_VERBS:
+        if normalized.startswith(verb + " "):
+            target = normalized[len(verb):].strip()
+            if target.startswith("la "):
+                target = target[3:]
+            return any(target == app or target.startswith(app + " ") for app in _APP_NAMES)
+    return bool(re.search(r"\\b(qué hora|que hora|hora es|dime la hora)\\b", normalized))
+
+
 
 class VoiceListener:
     def __init__(self, on_command: Callable[[str], None], language: str = "es-SV"):
@@ -95,26 +113,34 @@ class VoiceListener:
             return
         print(f"[Cryonix Mic] Texto reconocido: {transcript!r}")
 
-        # Al activar el micrófono con Ctrl+Alt+Space, el usuario ya dio
-        # permiso explícito para escuchar comandos. La palabra Cryonix queda
-        # como opcional; no descartamos frases como "abre Spotify".
+        # Con palabra de activación o PTT se permiten consultas abiertas.
+        # Sin ellas, solo pasan órdenes locales reconocidas.
         wake = _WAKE.search(transcript)
         if wake:
             command = (transcript[:wake.start()] + " " + transcript[wake.end():]).strip(" ,.!? ")
             if not command:
-                # Si solo dijo el nombre, aceptar el siguiente fragmento.
                 with self._lock:
                     self._awaiting_until = time.monotonic() + 8.0
                 return
+            authorized = True
         else:
-            command = transcript
             with self._lock:
-                if time.monotonic() <= self._awaiting_until:
+                forced = time.monotonic() <= self._push_until
+                if forced:
+                    self._push_until = 0.0
                     self._awaiting_until = 0.0
+                elif time.monotonic() <= self._awaiting_until:
+                    self._awaiting_until = 0.0
+                    forced = True
+            command = transcript
+            authorized = forced or _looks_like_command(command)
 
-        if command:
-            print(f"[Cryonix Mic] Enviando comando: {command!r}")
-            self.on_command(command)
+        if not authorized or not command:
+            print("[Cryonix Mic] Frase ignorada: no parece un comando dirigido a Cryonix.")
+            return
+
+        print(f"[Cryonix Mic] Enviando comando: {command!r}")
+        self.on_command(command)
 
     def close(self) -> None:
         self.stop()
