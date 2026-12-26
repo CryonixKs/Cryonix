@@ -65,6 +65,7 @@ class DesktopAssistant:
     def __init__(self, timeout: float = 7.0):
         self.timeout = timeout
         self.pending_close: tuple[str, str] | None = None
+        self.last_source: str | None = None
 
     @staticmethod
     def _clean(text: str) -> str:
@@ -84,6 +85,13 @@ class DesktopAssistant:
         if not query:
             return AssistantResult("No he recibido ningún comando.")
 
+        if low in ("abre la fuente", "abre la página", "abre la pagina", "muestra la fuente", "ver fuente"):
+            if self.last_source:
+                webbrowser.open(self.last_source)
+                return AssistantResult(self._style("He abierto la fuente de mi respuesta.", theme),
+                                       action="open_source")
+            return AssistantResult("Todavía no tengo una fuente reciente para abrir.")
+
         # Hora local del equipo: funciona sin Internet.
         if re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", low):
             now = datetime.now().astimezone()
@@ -102,6 +110,27 @@ class DesktopAssistant:
             return AssistantResult(self._style(f"He abierto una búsqueda sobre {term}.", theme),
                                     action="open_browser", data={"query": term})
 
+        # Cerrar solo aplicaciones de la lista permitida; nunca acepta nombres arbitrarios.
+        close_match = re.search(r"\b(?:cierra|cerrar|termina|terminar)\s+(?:la\s+)?(.+)$", low)
+        if close_match:
+            target = close_match.group(1).strip(" .!?")
+            app = APP_ALIASES.get(target)
+            if not app:
+                return AssistantResult("Solo puedo cerrar aplicaciones de mi lista permitida por ahora.")
+            if os.name != "nt":
+                return AssistantResult("El cierre de aplicaciones está disponible en Windows.")
+            try:
+                closed = subprocess.run(
+                    ["taskkill", "/IM", app[1]],
+                    capture_output=True, text=True, timeout=5, check=False
+                )
+                if closed.returncode == 0:
+                    return AssistantResult(self._style(f"He enviado la solicitud de cierre a {app[0]}.", theme),
+                                           action="close_app", data={"app": target})
+                return AssistantResult(f"No encontré una ventana activa de {app[0]} para cerrar.")
+            except (OSError, subprocess.TimeoutExpired):
+                return AssistantResult(f"No pude solicitar el cierre de {app[0]}.")
+
         # Abrir aplicaciones de una lista explícita; no ejecuta comandos arbitrarios.
         match = re.search(r"\b(?:abre|abrir|inicia|iniciar|ejecuta)\s+(?:la\s+)?(.+)$", low)
         if match:
@@ -115,7 +144,7 @@ class DesktopAssistant:
             if app:
                 try:
                     if os.name == "nt":
-                        os.startfile(app[1])
+                        os.startfile(APP_OPEN_TARGETS.get(target, app[1]))
                     else:
                         subprocess.Popen([app[1]])
                     return AssistantResult(self._style(f"He abierto {app[0]}.", theme),
@@ -131,6 +160,7 @@ class DesktopAssistant:
             result = self._wikipedia_answer(question)
             if result:
                 answer, source_url = result
+                self.last_source = source_url
                 return AssistantResult(self._style(answer, theme), data={
                     "intent": "knowledge", "source": source_url, "query": question,
                 })
