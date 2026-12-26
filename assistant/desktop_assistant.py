@@ -160,14 +160,14 @@ class DesktopAssistant:
 
         # Consultas informativas y búsquedas: consulta Wikipedia sin abrir navegador.
         # "Busca ..." e "investiga ..." usan el mismo buscador interno.
-        search_match = re.match(r"^(?:busca|buscar|investiga|informaci[oó]n sobre)\\s+(.+)$", query, flags=re.I)
+        search_match = re.match(r"^(?:busca|buscar|investiga|informaci[oó]n sobre)\s+(.+)$", query, flags=re.I)
         info_prefixes = (
             "quién es", "quien es", "qué es", "que es",
             "cómo funciona", "como funciona", "por qué", "porque",
             "cuéntame sobre", "cuentame sobre",
         )
         question = search_match.group(1).strip() if search_match else re.sub(
-            r"^(quién es|quien es|qué es|que es|cómo funciona|como funciona|por qué|porque|cuéntame sobre|cuentame sobre)\\s+",
+            r"^(quién es|quien es|qué es|que es|cómo funciona|como funciona|por qué|porque|cuéntame sobre|cuentame sobre)\s+",
             "", query, flags=re.I
         )
         is_info_query = bool(search_match) or low.startswith(info_prefixes) or query.endswith("?")
