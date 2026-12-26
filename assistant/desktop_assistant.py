@@ -28,6 +28,10 @@ APP_ALIASES = {
     "explorador de archivos": ("Explorador de archivos", "explorer.exe"),
 }
 
+APP_OPEN_TARGETS = {
+    "spotify": "spotify:",
+}
+
 THEME_LINES = {
     "original": {
         "prefix": ("Claro, mira.", "A ver, encontré esto.", "¡Buena pregunta!"),
