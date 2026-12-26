@@ -17,6 +17,8 @@ class WindowModes:
         self._pending_assistant_hotkey = None
         self._fallback_toggle_down = False
         self._fallback_ptt_down = False
+        self._last_toggle_at = 0.0
+        self._last_ptt_at = 0.0
         self.hotkey_status = "No disponible"
         self._maximized = False
         if sys.platform == "win32":
@@ -175,37 +177,43 @@ class WindowModes:
         return False
 
     def poll_assistant_hotkeys(self):
-        """Devuelve 'toggle', 'push_to_talk' o None; incluye fallback si Windows no registró el atajo."""
+        """Detecta los atajos por WM_HOTKEY y por estado físico de teclas."""
         if self._pending_assistant_hotkey:
             pending, self._pending_assistant_hotkey = self._pending_assistant_hotkey, None
             return pending
         if sys.platform != "win32" or not self.hwnd:
             return None
 
+        now = __import__("time").monotonic()
         msg = ctypes.wintypes.MSG()
         found = self._user32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0x0312, 0x0312, 0x0001)
-        if found:
-            if msg.wParam == 0xC710:
-                return "toggle"
-            if msg.wParam == 0xC711:
-                return "push_to_talk"
+        if found and msg.wParam == 0xC710:
+            self._last_toggle_at = now
+            return "toggle"
+        if found and msg.wParam == 0xC711:
+            self._last_ptt_at = now
+            return "push_to_talk"
 
-        # Fallback global: solo consulta las teclas cuyo RegisterHotKey falló.
+        # Fallback SIEMPRE activo. Algunas ventanas SDL/Pygame no reciben WM_HOTKEY
+        # de forma fiable aunque RegisterHotKey haya devuelto éxito.
         ctrl = bool(self._user32.GetAsyncKeyState(0x11) & 0x8000)
         alt = bool(self._user32.GetAsyncKeyState(0x12) & 0x8000)
         space = bool(self._user32.GetAsyncKeyState(0x20) & 0x8000)
         f10 = bool(self._user32.GetAsyncKeyState(0x79) & 0x8000)
         chord = ctrl and alt
-
-        toggle_now = chord and space and not self._assistant_toggle_registered
-        ptt_now = chord and f10 and not self._assistant_ptt_registered
+        toggle_now = chord and space
+        ptt_now = chord and f10
         toggle_edge = toggle_now and not self._fallback_toggle_down
         ptt_edge = ptt_now and not self._fallback_ptt_down
         self._fallback_toggle_down = toggle_now
         self._fallback_ptt_down = ptt_now
-        if toggle_edge:
+
+        # Evita que el mismo gesto active dos veces si WM_HOTKEY llega tarde.
+        if toggle_edge and now - self._last_toggle_at > 0.45:
+            self._last_toggle_at = now
             return "toggle"
-        if ptt_edge:
+        if ptt_edge and now - self._last_ptt_at > 0.45:
+            self._last_ptt_at = now
             return "push_to_talk"
         return None
 
