@@ -36,6 +36,11 @@ class VoiceListener:
             self._recognizer = sr.Recognizer()
             self._recognizer.dynamic_energy_threshold = True
             self._recognizer.pause_threshold = 0.65
+            devices = sr.Microphone.list_microphone_names()
+            print("[Cryonix Mic] Dispositivos detectados:")
+            for index, name in enumerate(devices):
+                print(f"  [{index}] {name}")
+            print("[Cryonix Mic] Usando el dispositivo predeterminado de Windows.")
             self._microphone = sr.Microphone()
             # Calibración breve; el callback y la captura corren fuera del hilo gráfico.
             with self._microphone as source:
@@ -72,13 +77,23 @@ class VoiceListener:
     def _on_audio(self, recognizer, audio) -> None:
         if not self.active:
             return
+        print("[Cryonix Mic] Audio recibido; intentando reconocer voz...")
         try:
             transcript = recognizer.recognize_google(audio, language=self.language)
-        except Exception:
+        except Exception as exc:
+            # No se imprime cada silencio o frase ininteligible, pero sí los
+            # fallos de conexión/servicio que impiden transcribir el audio.
+            try:
+                import speech_recognition as sr
+                if isinstance(exc, sr.RequestError):
+                    print(f"[Cryonix Mic] Error del servicio de reconocimiento: {exc}")
+            except Exception:
+                print(f"[Cryonix Mic] Error de reconocimiento: {exc}")
             return
         transcript = " ".join(str(transcript).split()).strip()
         if not transcript:
             return
+        print(f"[Cryonix Mic] Texto reconocido: {transcript!r}")
 
         now = time.monotonic()
         with self._lock:
