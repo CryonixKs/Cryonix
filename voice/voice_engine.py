@@ -35,6 +35,7 @@ class VoiceEngine:
         self._ready = threading.Event()
         self._speaking = threading.Event()
         self._queue_lock = threading.Lock()
+        self._generation = 0
         self.available = False
         self.error = ""
         if self.enabled:
@@ -57,7 +58,7 @@ class VoiceEngine:
         # Conserva todos los mensajes y los reproduce en orden, sin cortar el actual.
         with self._queue_lock:
             self._speaking.set()
-            self._queue.put(("speak", text))
+            self._queue.put(("speak", (text, self._generation)))
 
     @property
     def is_busy(self) -> bool:
@@ -68,6 +69,7 @@ class VoiceEngine:
         # Interrumpe el audio en el acto, incluso si Edge TTS está generando
         # otro segmento en segundo plano.
         with self._queue_lock:
+            self._generation += 1
             while True:
                 try:
                     self._queue.get_nowait()
@@ -166,17 +168,24 @@ class VoiceEngine:
             if command != "speak" or not self.enabled:
                 continue
 
+            text, generation = payload
             try:
                 with tempfile.TemporaryDirectory(prefix="cryonix_voice_") as folder:
-                    files = asyncio.run(self._generate(payload, folder))
-                    interrupted = False
+                    files = asyncio.run(self._generate(text, folder))
                     for audio_file in files:
-                        if not self.enabled:
+                        with self._queue_lock:
+                            cancelled = generation != self._generation
+                        if cancelled or not self.enabled:
                             break
                         sound = pygame.mixer.Sound(str(audio_file))
                         channel.play(sound)
-                        # No se consumen mensajes nuevos mientras suena el actual.
+                        # Una interrupción detiene también la reproducción actual.
                         while channel.get_busy():
+                            with self._queue_lock:
+                                cancelled = generation != self._generation
+                            if cancelled:
+                                channel.stop()
+                                break
                             time.sleep(0.04)
             except Exception as exc:
                 self.error = str(exc)
