@@ -11,6 +11,7 @@ class WindowModes:
         self.clickthrough = False
         self._old_exstyle = None
         self._hotkey_registered = False
+        self._assistant_hotkeys_registered = False
         self._maximized = False
         if sys.platform == "win32":
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -22,9 +23,14 @@ class WindowModes:
         if sys.platform != "win32":
             return False
         old = self.hwnd
-        if self._hotkey_registered and old:
-            self._user32.UnregisterHotKey(old, 0xC709)
-            self._hotkey_registered = False
+        if old:
+            if self._hotkey_registered:
+                self._user32.UnregisterHotKey(old, 0xC709)
+                self._hotkey_registered = False
+            if self._assistant_hotkeys_registered:
+                self._user32.UnregisterHotKey(old, 0xC710)
+                self._user32.UnregisterHotKey(old, 0xC711)
+                self._assistant_hotkeys_registered = False
         self.hwnd = None
         self._window_handle()
         if self.hwnd:
@@ -32,6 +38,10 @@ class WindowModes:
             self._hotkey_registered = bool(self._user32.RegisterHotKey(
                 self.hwnd, 0xC709, 0x0002 | 0x0001, 0x78
             ))
+            # Ctrl+Alt+Space activa/desactiva escucha; Ctrl+Alt+F10 es pulsar-para-hablar.
+            toggle_ok = self._user32.RegisterHotKey(self.hwnd, 0xC710, 0x0002 | 0x0001, 0x20)
+            ptt_ok = self._user32.RegisterHotKey(self.hwnd, 0xC711, 0x0002 | 0x0001, 0x79)
+            self._assistant_hotkeys_registered = bool(toggle_ok and ptt_ok)
         return bool(self.hwnd)
 
     def _configure_api(self):
@@ -129,6 +139,20 @@ class WindowModes:
         found = self._user32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0x0312, 0x0312, 0x0001)
         return bool(found and msg.wParam == 0xC709)
 
+    def poll_assistant_hotkeys(self):
+        """Devuelve 'toggle', 'push_to_talk' o None para los atajos del asistente."""
+        if sys.platform != "win32" or not self.hwnd:
+            return None
+        msg = ctypes.wintypes.MSG()
+        found = self._user32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0x0312, 0x0312, 0x0001)
+        if not found:
+            return None
+        if msg.wParam == 0xC710:
+            return "toggle"
+        if msg.wParam == 0xC711:
+            return "push_to_talk"
+        return None
+
     def is_focused(self):
         if sys.platform != "win32":
             return True
@@ -166,8 +190,13 @@ class WindowModes:
     def close(self):
         if sys.platform == "win32":
             hwnd = self._window_handle()
-            if self._hotkey_registered and hwnd:
-                self._user32.UnregisterHotKey(hwnd, 0xC709)
-                self._hotkey_registered = False
+            if hwnd:
+                if self._hotkey_registered:
+                    self._user32.UnregisterHotKey(hwnd, 0xC709)
+                    self._hotkey_registered = False
+                if self._assistant_hotkeys_registered:
+                    self._user32.UnregisterHotKey(hwnd, 0xC710)
+                    self._user32.UnregisterHotKey(hwnd, 0xC711)
+                    self._assistant_hotkeys_registered = False
             self.set_clickthrough(False)
             self.set_pinned(False)
