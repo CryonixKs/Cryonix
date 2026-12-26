@@ -31,15 +31,27 @@ def _looks_like_command(text: str) -> bool:
             return any(target == app or target.startswith(app + " ") for app in _APP_NAMES)
     if re.search(r"\b(qué hora|que hora|hora es|dime la hora)\b", normalized):
         return True
-    # Preguntas y búsquedas informativas pueden pasar sin decir "Cryonix".
+    # Muchas formas naturales de pedir información. Se exige un inicio
+    # reconocible para no enviar conversaciones ambientales al asistente.
     info_starts = (
-        "qué es ", "que es ", "quién es ", "quien es ",
-        "cómo funciona ", "como funciona ", "cómo funcionan ", "como funcionan ", "por qué ", "porque ",
-        "cuéntame sobre ", "cuentame sobre ", "busca ",
-        "buscar ", "investiga ", "información sobre ", "informacion sobre ",
+        "qué ", "que ", "quién ", "quien ", "cómo ", "como ",
+        "cuándo ", "cuando ", "dónde ", "donde ", "cuál ", "cual ",
+        "cuáles ", "cuales ", "cuánto ", "cuanto ", "cuánta ", "cuanta ",
+        "por qué ", "porque ", "para qué ", "para que ",
+        "explícame ", "explicame ", "explícanos ", "explicanos ",
+        "dime ", "dime si ", "me puedes decir ", "puedes decirme ",
+        "me explicas ", "puedes explicarme ", "quiero saber ",
+        "necesito saber ", "sabes algo de ", "háblame de ", "hablame de ",
+        "cuéntame ", "cuentame ", "qué significa ", "que significa ",
+        "qué quiere decir ", "que quiere decir ", "para qué sirve ",
+        "para que sirve ", "cómo se usa ", "como se usa ",
+        "cuál es la diferencia ", "cual es la diferencia ",
+        "diferencia entre ", "compara ", "compara la ", "ventajas de ",
+        "desventajas de ", "busca ", "búscame ", "buscame ", "buscar ",
+        "investiga ", "información sobre ", "informacion sobre ",
+        "quiero información sobre ", "quiero informacion sobre ",
     )
     return normalized.startswith(info_starts)
-
 
 
 class VoiceListener:
