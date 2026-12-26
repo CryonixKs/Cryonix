@@ -1390,6 +1390,20 @@ def main():
                         dialogos.es_historia = False
                     dialogos.dibujar(pantalla, ahora)
             fuera_de_foco_anterior = fuera_de_foco
+        elif assistant_voice_active:
+            # Mantiene Cryonix en silencio, pero permite mostrar su respuesta al comando.
+            fuera_de_foco_anterior = False
+            if assistant_reply_text and ahora < assistant_reply_until:
+                dialogos.ultima = assistant_reply_text
+                dialogos.hasta = assistant_reply_until
+                dialogos.es_historia = False
+                if not window_modes.is_focused():
+                    dialogos.dibujar_burbuja(pantalla, ahora)
+                else:
+                    dialogos.dibujar(pantalla, ahora)
+            else:
+                dialogos.ultima = ""
+                dialogos.es_historia = False
         else:
             fuera_de_foco_anterior = False
             dialogos.ultima = ""
@@ -1478,6 +1492,14 @@ def main():
         elif not texto_actual or ahora >= dialogos.hasta:
             ultimo_hablado = ""
         notification_overlay.update(focused=window_modes.is_focused() and ahora >= notificacion_forzada_hasta)
+        if assistant_voice_active:
+            # Indicador persistente: no depende de que la notificación flotante siga visible.
+            estado_mic = ui.render("MICRÓFONO ACTIVO  //  DI «CRYONIX»", True, (120, 255, 205))
+            fondo_mic = pygame.Surface((estado_mic.get_width()+22, 28), pygame.SRCALPHA)
+            pygame.draw.rect(fondo_mic, (5, 24, 27, 220), fondo_mic.get_rect(), border_radius=8)
+            pygame.draw.rect(fondo_mic, (55, 220, 175, 210), fondo_mic.get_rect(), 1, border_radius=8)
+            fondo_mic.blit(estado_mic, (11, 6))
+            pantalla.blit(fondo_mic, (max(8, W-fondo_mic.get_width()-12), 12))
         pygame.display.flip()
         reloj.tick(30)
 
