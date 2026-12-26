@@ -34,7 +34,7 @@ def _looks_like_command(text: str) -> bool:
     # Preguntas y búsquedas informativas pueden pasar sin decir "Cryonix".
     info_starts = (
         "qué es ", "que es ", "quién es ", "quien es ",
-        "cómo funciona ", "como funciona ", "por qué ", "porque ",
+        "cómo funciona ", "como funciona ", "cómo funcionan ", "como funcionan ", "por qué ", "porque ",
         "cuéntame sobre ", "cuentame sobre ", "busca ",
         "buscar ", "investiga ", "información sobre ", "informacion sobre ",
     )
