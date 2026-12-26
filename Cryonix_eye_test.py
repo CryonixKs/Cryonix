@@ -751,6 +751,7 @@ def main():
     assistant_runtime = AssistantRuntime(assistant_core)
     assistant_listener = VoiceListener(lambda command: assistant_runtime.submit(command, tema_nombre))
     assistant_voice_active = False
+    print("[Cryonix Assistant] Atajos: " + window_modes.hotkey_status)
     assistant_reply_text = ""
     assistant_reply_until = 0.0
     if compact:
@@ -854,6 +855,7 @@ def main():
                     if assistant_listener.error:
                         print("[Cryonix Assistant] " + assistant_listener.error)
             aviso_hasta = time.time() + 4.0
+            notificacion_forzada_hasta = time.time() + 5.0
         elif assistant_hotkey == "push_to_talk":
             if assistant_voice_active:
                 assistant_listener.request_push_to_talk()
@@ -862,6 +864,7 @@ def main():
             else:
                 aviso_travesura = "ASISTENTE // ACTÍVALO CON CTRL+ALT+ESPACIO"
             aviso_hasta = time.time() + 3.0
+            notificacion_forzada_hasta = time.time() + 3.5
         assistant_result = assistant_runtime.poll()
         if assistant_result:
             dialogos.ultima = assistant_result.text
