@@ -90,7 +90,7 @@ class Dialogos:
         self.frases = crear_dialogos()  # compatibilidad con módulos antiguos
         self.dictionary = DialogueDictionary()
         self.theme_dialogues = ThemeDialogues()
-        self.tema = "original"
+        self.tema = "anomaly"
         self.memory = None
         self.language_glitch = LanguageGlitch(chance=0.10)
         self._idioma_procesado = None
@@ -800,7 +800,7 @@ def main():
     temas_extra = {"relojero": TemaRelojero(), "glitch": TemaGlitch()}
     tema_nombre = ajustes.get("eye_theme", "vigilia")
     dialogos.tema = tema_nombre
-    tema_activo = tema_nombre != "original"
+    tema_activo = tema_nombre != "anomaly"
     antes = time.time()
     ultimo_msg, desde = '', 0
     mx = my = 0.0
@@ -949,7 +949,7 @@ def main():
                 if action and action[0] == "theme":
                     tema_nombre = action[1]
                     dialogos.tema = tema_nombre
-                    tema_activo = tema_nombre != "original"
+                    tema_activo = tema_nombre != "anomaly"
                     aviso_travesura = "TEMA // " + tema_nombre.upper()
                     aviso_hasta = ahora + 2.5
                 elif action and action[0] == "camera":
@@ -1123,8 +1123,8 @@ def main():
                         cam.encender()
                         ajustes.set("camera_enabled", True)
                 elif ev.key == pygame.K_t:
-                    orden_temas = ("original", "vigilia", "angel", "relojero", "glitch")
-                    tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "original"
+                    orden_temas = ("anomaly", "vigilia", "angel", "relojero", "glitch")
+                    tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "anomaly"
                     tema_activo = tema_nombre != "original"
                     ajustes.set("eye_theme", tema_nombre)
                     dialogos.tema = tema_nombre
@@ -1305,7 +1305,7 @@ def main():
             caos.rotura(pantalla, ahora)
             glitch(pantalla, pico if rafaga else base)
             caos.lag(pantalla, ahora)
-        if glitches.event_id == "iris_escape" and tema_nombre == "original":
+        if glitches.event_id == "iris_escape" and tema_nombre == "anomaly":
             progreso_iris = (tiempo_comportamiento - glitches.started_at) / glitches.duration
             ojo.dibujar_iris_suelto(pantalla, glitches.iris_direction, progreso_iris)
 
@@ -1317,7 +1317,7 @@ def main():
         elif tema_nombre in temas_extra:
             intensidad_sonora = getattr(temas_extra[tema_nombre], "animation_power", 0.0)
         elif tema_nombre == "original":
-            # ORIGINAL: acompaña la rotura radial del ojo (Caos.rotura),
+            # ANOMALY: acompaña la rotura radial del ojo (Caos.rotura),
             # no la fuga independiente del iris ni los eventos de diálogo.
             progreso_rotura = (ahora - caos.ini) / 2.4
             if 0.0 <= progreso_rotura < 1.0:
