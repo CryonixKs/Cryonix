@@ -18,6 +18,8 @@ class SpotifyMonitor:
         self.title = ""
         self.artist = ""
         self.album = ""
+        self.genres = []
+        self.track_number = 0
         self.audio_level = 0.0
         self.error = ""
         self._lock = threading.Lock()
@@ -35,6 +37,8 @@ class SpotifyMonitor:
                 "title": self.title,
                 "artist": self.artist,
                 "album": self.album,
+                "genres": list(self.genres),
+                "track_number": self.track_number,
                 "audio_level": self.audio_level if self.enabled and self.playing else 0.0,
                 "error": self.error,
             }
@@ -142,7 +146,7 @@ class SpotifyMonitor:
                     None,
                 )
                 if spotify is None:
-                    self._publish(playing=False, title="", artist="", album="")
+                    self._publish(playing=False, title="", artist="", album="", genres=[], track_number=0)
                 else:
                     info = spotify.get_playback_info()
                     playing = info.playback_status == PlaybackStatus.PLAYING
@@ -153,6 +157,8 @@ class SpotifyMonitor:
                             title=media.title or "Reproduciendo en Spotify",
                             artist=media.artist or "Artista desconocido",
                             album=media.album_title or "",
+                            genres=list(getattr(media, "genres", []) or []),
+                            track_number=int(getattr(media, "album_track_number", 0) or 0),
                             error="",
                         )
                     else:
