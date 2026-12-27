@@ -167,7 +167,7 @@ class DesktopAssistant:
         if re.search(r"\b(procesos|procesos abiertos|procesos activos)\b", low):
             answer = f"Ahora mismo hay {pc['processes']} procesos en ejecución." if pc.get("processes") is not None else "No pude consultar los procesos."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_processes"})
-        if re.search(r"\\b(qu[eé] proceso|qu[eé] programa|m[aá]s ram|consume m[aá]s memoria)\\b", low):
+        if re.search(r"\\b(qu[eé] proceso|que proceso|qu[eé] programa|que programa|m[aá]s ram|mas ram|consume m[aá]s memoria|consume mas memoria)\\b", low):
             items = pc.get("top_ram") or []
             answer = "Los procesos que más RAM usan son: " + "; ".join(
                 f"{name} ({self._bytes(size)})" for name, size in items
