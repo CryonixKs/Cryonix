@@ -77,8 +77,8 @@ class VoiceListener:
     # La lista se vuelve a consultar cada vez que se activa el asistente, para detectar
     # auriculares conectados después de iniciar Cryonix.
     _EXTERNAL_HINTS = (
-        "usb", "headset", "headphone", "microphone", "micrófono", "microfono",
-        "auricular", "earphone", "ch321", "senary", "hyperx", "logitech",
+        "usb", "headset", "headphone", "auricular", "earphone", "ch321",
+        "senary", "hyperx", "logitech",
         "razer", "corsair", "steelseries", "jbl", "fifine", "blue yeti",
     )
 
