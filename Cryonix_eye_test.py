@@ -747,7 +747,7 @@ def main():
     window_modes = WindowModes()
     notification_overlay = NotificationOverlay()
     # El micrófono permanece apagado hasta que el usuario active el asistente.
-    assistant_core = DesktopAssistant()
+    assistant_core = DesktopAssistant(spotify_provider=spotify.snapshot)
     assistant_runtime = AssistantRuntime(assistant_core)
     assistant_listener = VoiceListener(lambda command: assistant_runtime.submit(command, tema_nombre))
     assistant_voice_active = False
