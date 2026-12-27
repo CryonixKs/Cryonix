@@ -9,3 +9,6 @@ edge-tts>=7.0.0
 # Reconocimiento de voz opcional (micrófono; reconocimiento en línea)
 SpeechRecognition>=3.10.0
 PyAudio>=0.2.14
+
+# Consultas locales de batería, procesos, RAM, CPU y disco
+psutil>=5.9.0
