@@ -218,16 +218,36 @@ class VoiceListener:
             return
         print("[Cryonix Mic] Audio recibido; intentando reconocer voz...")
         try:
+            # Mostrar duración y nivel de la muestra para distinguir voz de silencio.
+            try:
+                import audioop
+                raw = audio.get_raw_data(convert_rate=16000, convert_width=2)
+                rms = audioop.rms(raw, 2) if raw else 0
+                print(
+                    f"[Cryonix Mic] Muestra recibida: {audio.sample_rate} Hz, "
+                    f"{audio.sample_width * 8} bits, {len(raw)} bytes, RMS {rms}"
+                )
+            except Exception as meter_error:
+                print(f"[Cryonix Mic] No se pudo medir la muestra: {meter_error}")
+
             transcript = recognizer.recognize_google(audio, language=self.language)
         except Exception as exc:
-            # No se imprime cada silencio o frase ininteligible, pero sí los
-            # fallos de conexión/servicio que impiden transcribir el audio.
             try:
                 import speech_recognition as sr
-                if isinstance(exc, sr.RequestError):
+                if isinstance(exc, sr.UnknownValueError):
+                    print(
+                        "[Cryonix Mic] No se entendió la frase. "
+                        "Prueba acercarte al micrófono y hablar con una pausa al final."
+                    )
+                elif isinstance(exc, sr.RequestError):
                     print(f"[Cryonix Mic] Error del servicio de reconocimiento: {exc}")
-            except Exception:
-                print(f"[Cryonix Mic] Error de reconocimiento: {exc}")
+                else:
+                    print(f"[Cryonix Mic] Error inesperado al reconocer audio: {type(exc).__name__}: {exc}")
+            except Exception as diagnostic_error:
+                print(
+                    f"[Cryonix Mic] Error de reconocimiento: {type(exc).__name__}: {exc}; "
+                    f"diagnóstico: {diagnostic_error}"
+                )
             return
         transcript = " ".join(str(transcript).split()).strip()
         if not transcript:
