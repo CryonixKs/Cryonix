@@ -173,6 +173,7 @@ class TemaVigilia:
             img *= (1 - .55 * poder * (1 - dentro))[..., None]
 
         self._pintar_ascii(pantalla, np.clip(img, 0, 255))
+        self._pintar_digitos(pantalla, ahora, ix, iy, poder)
         self._pintar_pestanas(pantalla, abre)
         if poder > 0:
             self._pintar_ojos_ocultos(pantalla, s, ix, iy)
@@ -203,6 +204,54 @@ class TemaVigilia:
 
     def _punto(self, x, y):
         return (self.tam[0] / 2 + x * self.r, self.tam[1] / 2 + y * self.r)
+
+    def _pintar_digitos(self, pantalla, ahora, ix, iy, poder):
+        """Capa numérica visible: los dígitos forman anillos y pequeñas corrientes."""
+        W, H = self.tam
+        if not hasattr(self, "_fuente_digitos"):
+            self._fuente_digitos = pygame.font.SysFont("consolas", max(10, self.ch + 5), bold=True)
+            self._cache_digitos = {}
+        # Centro del iris en coordenadas de pantalla.
+        cx, cy = self._punto(ix, iy)
+        radio = self.r * .46
+        paso = max(12, self.cw * 2)
+        columnas = int((radio * 2) // paso)
+        filas = int((radio * 2) // paso)
+        for gy in range(filas + 1):
+            for gx in range(columnas + 1):
+                px = cx - radio + gx * paso
+                py = cy - radio + gy * paso
+                dx, dy = (px - cx) / max(1, radio), (py - cy) / max(1, radio)
+                distancia = math.hypot(dx, dy)
+                if distancia > 1.0 or distancia < .24:
+                    continue
+                # Patrón pseudoaleatorio estable que cambia lentamente con el tiempo.
+                columna = gx + gy * 17
+                pulso = (math.sin(ahora * 2.1 + columna * .73) + 1) * .5
+                valor = (columna * 7 + int(ahora * 2 + gy * 3)) % 16
+                caracter = "0123456789ABCDEF"[valor]
+                color = (int(125 + 105 * pulso), int(55 + 90 * pulso), 255)
+                clave = (caracter, color)
+                glyph = self._cache_digitos.get(clave)
+                if glyph is None:
+                    glyph = self._fuente_digitos.render(caracter, True, color)
+                    self._cache_digitos[clave] = glyph
+                # Los dígitos resaltan más durante el despertar, sin tapar la pupila.
+                glyph.set_alpha(int(105 + 125 * pulso + 20 * poder))
+                pantalla.blit(glyph, (int(px - glyph.get_width()/2), int(py - glyph.get_height()/2)))
+
+        # Corrientes hexadecimales discretas en los laterales del ojo.
+        fuente = pygame.font.SysFont("consolas", max(9, self.ch + 1), bold=True)
+        for lado in (-1, 1):
+            for n in range(8):
+                x = W / 2 + lado * self.r * (1.08 + .12 * (n % 3))
+                y = H / 2 - self.r * .68 + n * self.r * .19
+                avance = (n * 5 + int(ahora * (3 + poder * 5))) % 16
+                texto = f"{avance:X}{(avance * 7 + n) % 16:X}"
+                brillo = int(75 + 125 * ((math.sin(ahora * 1.7 + n) + 1) * .5))
+                glyph = fuente.render(texto, True, (brillo, 65, 255))
+                glyph.set_alpha(115 + int(100 * poder))
+                pantalla.blit(glyph, (int(x), int(y)))
 
     def _pintar_pestanas(self, pantalla, abre):
         for n, (a, b) in enumerate(self.pestanas):
