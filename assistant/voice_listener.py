@@ -173,17 +173,27 @@ class VoiceListener:
             self._microphone = sr.Microphone(device_index=selected_index)
             # Calibración breve; el callback y la captura corren fuera del hilo gráfico.
             with self._microphone as source:
-                self._recognizer.adjust_for_ambient_noise(source, duration=0.45)
+                print("[Cryonix Mic] Calibrando el ruido ambiente; guarda silencio un momento...")
+                self._recognizer.adjust_for_ambient_noise(source, duration=0.8)
+            print(
+                "[Cryonix Mic] Umbral de voz:",
+                round(float(self._recognizer.energy_threshold), 1),
+            )
             self._stop_background = self._recognizer.listen_in_background(
                 self._microphone, self._on_audio, phrase_time_limit=6
             )
             self.active = True
             self.error = ""
+            print(
+                "[Cryonix Mic] Captura iniciada. Di una frase y deja una pausa "
+                "de un segundo para que se procese."
+            )
             return True
         except Exception as exc:
             self.error = str(exc)
             self.active = False
             self._stop_background = None
+            print(f"[Cryonix Mic] No se pudo iniciar la captura: {exc}")
             return False
 
     def stop(self) -> None:
