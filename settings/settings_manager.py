@@ -40,6 +40,9 @@ class SettingsManager:
                     self.data.update({k: v for k, v in loaded.items() if k in DEFAULTS})
         except (OSError, json.JSONDecodeError):
             pass
+        # Compatibilidad: instalaciones anteriores guardaban el tema base como "original".
+        if self.data.get("eye_theme") == "original":
+            self.data["eye_theme"] = "anomaly"
         for key, maximum in (("mischief_level", 4), ("visual_glitch_level", 2)):
             try:
                 self.data[key] = max(0, min(maximum, int(self.data[key])))
@@ -49,7 +52,7 @@ class SettingsManager:
             self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
         except (TypeError, ValueError):
             self.data["glitch_frequency"] = DEFAULTS["glitch_frequency"]
-        if self.data.get("eye_theme") not in ("original", "vigilia", "angel", "relojero", "glitch"):
+        if self.data.get("eye_theme") not in ("anomaly", "vigilia", "angel", "relojero", "glitch"):
             self.data["eye_theme"] = DEFAULTS["eye_theme"]
         for key, default in DEFAULTS.items():
             if isinstance(default, bool) and not isinstance(self.data.get(key), bool):
@@ -75,8 +78,10 @@ class SettingsManager:
         elif key == "glitch_frequency":
             value = max(0.1, min(3.0, float(value)))
         elif key == "eye_theme":
-            if value not in ("original", "vigilia", "angel", "relojero", "glitch"):
-                raise ValueError("eye_theme debe ser original, vigilia, angel, relojero o glitch")
+            if value == "original":
+                value = "anomaly"
+            if value not in ("anomaly", "vigilia", "angel", "relojero", "glitch"):
+                raise ValueError("eye_theme debe ser anomaly, vigilia, angel, relojero o glitch")
         elif isinstance(DEFAULTS[key], bool):
             value = bool(value)
         self.data[key] = value
