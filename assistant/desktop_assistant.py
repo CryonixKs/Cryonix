@@ -86,6 +86,7 @@ class DesktopAssistant:
             disk = psutil.disk_usage(os.path.join(os.environ.get("SystemDrive", "C:"), os.sep))
             return {
                 "battery": battery.percent if battery else None,
+                "battery_secsleft": battery.secsleft if battery else None,
                 "charging": battery.power_plugged if battery else None,
                 "processes": len(psutil.pids()),
                 "cpu": psutil.cpu_percent(interval=0.15),
@@ -95,6 +96,12 @@ class DesktopAssistant:
                 "uptime": max(0, int(datetime.now().timestamp() - psutil.boot_time())),
                 "os": __import__("platform").platform(),
                 "cores": psutil.cpu_count(logical=True),
+                "top_ram": sorted(
+                    ((p.info.get("name") or "Proceso desconocido", p.info["memory_info"].rss)
+                     for p in psutil.process_iter(["name", "memory_info"])
+                     if p.info.get("memory_info") is not None),
+                    key=lambda item: item[1], reverse=True
+                )[:3],
             }
         except Exception:
             return {}
@@ -151,6 +158,12 @@ class DesktopAssistant:
         if re.search(r"\b(procesos|procesos abiertos|procesos activos)\b", low):
             answer = f"Ahora mismo hay {pc['processes']} procesos en ejecución." if pc.get("processes") is not None else "No pude consultar los procesos."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_processes"})
+        if re.search(r"\\b(qu[eé] proceso|qu[eé] programa|m[aá]s ram|consume m[aá]s memoria)\\b", low):
+            items = pc.get("top_ram") or []
+            answer = "Los procesos que más RAM usan son: " + "; ".join(
+                f"{name} ({self._bytes(size)})" for name, size in items
+            ) + "." if items else "No pude obtener el consumo por proceso."
+            return AssistantResult(self._style(answer, theme), data={"intent": "pc_top_ram"})
         if re.search(r"\b(ram|memoria)\b", low):
             answer = f"Usas {pc['ram_percent']:.0f}% de RAM: {self._bytes(pc['ram_used'])} de {self._bytes(pc['ram_total'])}." if pc.get("ram_total") else "No pude consultar la RAM."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_ram"})
@@ -179,6 +192,8 @@ class DesktopAssistant:
             title = spotify.get("title", "Desconocida")
             artist = spotify.get("artist", "Artista desconocido")
             album = spotify.get("album", "")
+            genre = ", ".join(spotify.get("genres", []) or [])
+            track_number = spotify.get("track_number")
             if fact_question:
                 related = self._wikipedia_answer(artist)
                 if related:
@@ -189,7 +204,7 @@ class DesktopAssistant:
             else:
                 answer = f"Estás escuchando «{title}», de {artist}" + (f", del álbum «{album}»" if album else "") + "."
             return AssistantResult(self._style(answer, theme), data={
-                "intent": "spotify_now_playing", "title": title, "artist": artist, "album": album,
+                "intent": "spotify_now_playing", "title": title, "artist": artist, "album": album, "genres": spotify.get("genres", []), "track_number": track_number,
             })
 
         # El navegador solo se abre si el usuario lo solicita explícitamente.
