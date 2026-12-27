@@ -51,7 +51,23 @@ def _looks_like_command(text: str) -> bool:
         "investiga ", "información sobre ", "informacion sobre ",
         "quiero información sobre ", "quiero informacion sobre ",
     )
-    return normalized.startswith(info_starts)
+    pc_spotify_starts = (
+        "cuánta batería", "cuanta bateria", "cuánta carga", "cuanta carga",
+        "cuántos procesos", "cuantos procesos", "cuántos programas", "cuantos programas",
+        "cuánta ram", "cuanta ram", "cuánta memoria", "cuanta memoria",
+        "cuánto cpu", "cuanto cpu", "qué procesador", "que procesador",
+        "cuánto espacio", "cuanto espacio", "cuánto almacenamiento", "cuanto almacenamiento",
+        "cuánto lleva encendida", "cuanto lleva encendida", "qué sistema operativo",
+        "que sistema operativo", "qué windows", "que windows", "cuántos núcleos",
+        "cuantos nucleos", "qué estoy escuchando", "que estoy escuchando",
+        "qué canción está sonando", "que cancion esta sonando", "qué canción escucho",
+        "que cancion escucho", "qué suena en spotify", "que suena en spotify",
+        "qué estoy oyendo", "dime un dato curioso", "dime datos curiosos",
+        "cuéntame algo de la canción", "cuentame algo de la cancion",
+        "datos de la canción", "datos de la cancion", "información de la canción",
+        "informacion de la cancion",
+    )
+    return normalized.startswith(info_starts) or normalized.startswith(pc_spotify_starts)
 
 
 class VoiceListener:
