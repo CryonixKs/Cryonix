@@ -1125,7 +1125,7 @@ def main():
                 elif ev.key == pygame.K_t:
                     orden_temas = ("anomaly", "vigilia", "angel", "relojero", "glitch")
                     tema_nombre = orden_temas[(orden_temas.index(tema_nombre) + 1) % len(orden_temas)] if tema_nombre in orden_temas else "anomaly"
-                    tema_activo = tema_nombre != "original"
+                    tema_activo = tema_nombre != "anomaly"
                     ajustes.set("eye_theme", tema_nombre)
                     dialogos.tema = tema_nombre
                     aviso_travesura = "TEMA // " + tema_nombre.upper()
