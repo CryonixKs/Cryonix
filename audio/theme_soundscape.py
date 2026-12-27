@@ -50,7 +50,7 @@ def _loop(kind, rate, seconds=1.6):
             carrier = math.sin(math.tau * (95 + 38 * math.sin(math.tau * 2 * t)) * t)
             v = (carrier * 0.20 + math.sin(math.tau * 740 * t) * 0.07
                  + noise * 0.055) * gate
-        else:  # ORIGINAL: beeps juguetones
+        else:  # ANOMALY: beeps juguetones
             step = int(t * 4) % 4
             freq = (440, 554, 659, 494)[step]
             v = math.sin(math.tau * freq * t) * (0.08 if step == 3 else 0.13)
@@ -90,7 +90,7 @@ class ThemeSoundscape:
             self.channel = pygame.mixer.Channel(CHANNEL)
             self.channel.set_volume(self.volume)
             mixer_rate, _, mixer_channels = pygame.mixer.get_init()
-            self.sounds = {name: _loop(name, mixer_rate) for name in ("original", "vigilia", "angel", "glitch")}
+            self.sounds = {name: _loop(name, mixer_rate) for name in ("anomaly", "vigilia", "angel", "glitch")}
             self._clock = _clock_tick(mixer_rate)
             self.available = True
         except Exception as exc:
@@ -118,7 +118,7 @@ class ThemeSoundscape:
             self.stop()
             return
         intensity = max(0.0, min(1.0, float(intensity)))
-        if intensity < 0.025 or theme not in ("original", "vigilia", "angel", "relojero", "glitch"):
+        if intensity < 0.025 or theme not in ("anomaly", "vigilia", "angel", "relojero", "glitch"):
             self.stop()
             return
         if theme != self.current:
@@ -127,7 +127,7 @@ class ThemeSoundscape:
             self.next_tick = 0.0
             if theme != "relojero":
                 self.channel.set_volume(self.volume * (0.55 + 0.45 * intensity))
-                self.channel.play(self.sounds.get(theme, self.sounds["original"]), loops=-1)
+                self.channel.play(self.sounds.get(theme, self.sounds["anomaly"]), loops=-1)
         elif theme != "relojero":
             self.channel.set_volume(self.volume * (0.55 + 0.45 * intensity))
         if theme == "relojero":
