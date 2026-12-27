@@ -1,317 +1,312 @@
-"""Tema VIGILIA: ojo realista en ASCII morado. El ojo que nunca duerme.
+"""Tema VIGILIA // BLACK PROTOCOL: ojo de vigilancia digital.
 
-Prueba suelta:  python tema_vigilia.py   (ESPACIO parpadear, X animación, ESC salir)
+Prueba: python tema_vigilia.py  (ESPACIO parpadear, X Protocolo Negro, 1 scan, 2 breach, 3 arranque)
 """
 import math
 import random
 
-import numpy as np
 import pygame
 
 NOMBRE = "VIGILIA"
-CHARS = " .:-=+*coaxzs#%&@"
-DURACION = 7.0                      # segundos que dura "El Despertar"
+DURACION = 7.0                      # segundos del Protocolo Negro
+ANIMS = {"scan": 3.5, "breach": 3.0, "boot": 4.0}
+FONDO, VIOLETA, VIOLETA_OSC = (6, 0, 14), (176, 82, 255), (62, 24, 104)
+VERDE, VERDE_OSC, BLANCO = (64, 255, 150), (20, 100, 72), (240, 222, 255)
+HEX = "0123456789ABCDEF"
 
 
-def suave(a, b, x):
-    k = np.clip((x - a) / (b - a), 0.0, 1.0)
-    return k * k * (3 - 2 * k)
+def tono(a, b, k):
+    return tuple(int(x + (y - x) * k) for x, y in zip(a, b))
 
 
-def mezcla(img, color, k):
-    k = np.asarray(k, dtype=np.float32)[..., None]
-    return img * (1 - k) + np.asarray(color, dtype=np.float32) * k
+def degradado(w, h, fuera, dentro, pasos=40):
+    """Degradado radial suave: se pinta en pequeño y se amplía."""
+    s = pygame.Surface((128, 128), pygame.SRCALPHA)
+    s.fill(fuera)
+    for i in range(pasos):
+        k = i / (pasos - 1)
+        pygame.draw.circle(s, tono(fuera, dentro, k * k * (3 - 2 * k)), (64, 64), 64 * (1 - k * .92))
+    return pygame.transform.smoothscale(s, (max(1, int(w)), max(1, int(h))))
 
 
 class TemaVigilia:
     def __init__(self):
-        self.tam = None
-        self.glifos = {}
-        self.inicio = -99.0
-        self.proxima = None
-        rng = np.random.default_rng(7)
-        self.fibras = rng.random(256).astype(np.float32)
-        self.fibras2 = rng.random(97).astype(np.float32)
+        self.tam, self.anim, self.t0 = None, None, 0.0
+        self.inicio, self.proxima, self.auto, self.nacido = -99.0, None, None, None
+        self.animation_power = 0.0
 
-    # ---------- preparación (solo al cambiar el tamaño de la ventana) ----------
+    # ---------- preparación (solo al cambiar el tamaño) ----------
     def _preparar(self, W, H):
         self.tam = (W, H)
-        self.cw, self.ch = (7, 9) if W >= 700 else (4, 6)
-        self.cols, self.filas = W // self.cw + 1, H // self.ch + 1
-        self.r = min(W * .34, H * .52)
-        px = np.arange(self.cols, dtype=np.float32) * self.cw + self.cw / 2
-        py = np.arange(self.filas, dtype=np.float32) * self.ch + self.ch / 2
-        self.X, self.Y = np.meshgrid((px - W / 2) / self.r, (py - H / 2) / self.r)
-        rng = np.random.default_rng(13)
-        self.grano = rng.random(self.X.shape).astype(np.float32)
-        self.fuente = pygame.font.SysFont("consolas,couriernew,monospace", self.ch + 2, bold=True)
-        self.ui = pygame.font.SysFont("consolas,monospace", 13, bold=True)
-        self.glifos = {}
-        self.venas = self._crear_venas()
-        self.pestanas = [(random.Random(i).random(), random.Random(i + 500).random()) for i in range(70)]
+        self.R = min(W * .36, H * .56)
+        self.ri = self.R * .40
+        self.cx, self.cy = W / 2, H * .45
+        fuente = lambda n: pygame.font.SysFont("consolas,couriernew,monospace", max(9, int(n)), bold=True)
+        self.ui, self.chica, self.grande = fuente(13), fuente(self.R * .032), fuente(self.R * .07)
+        self._textos = {}
+        rng = random.Random(7)
+        R2 = self.R
+        # anillos hexadecimales: dos versiones de cada uno para que los números cambien
+        self.anillos = [[self._anillo(k, cant, col, rng) for _ in range(2)]
+                        for k, cant, col in ((.87, 46, (160, 255, 214)), (.68, 30, (226, 190, 255)))]
+        self.fondo = degradado(W, H, FONDO, (38, 10, 70))
+        self.esclera = degradado(R2 * 2.1, R2 * 1.3, (16, 2, 38, 255), (108, 72, 168, 255))
+        self.disco = self._crear_iris(rng)
+        self.halo = degradado(self.ri * 3, self.ri * 3, (0, 0, 0), (58, 18, 100))
+        self.motas = [(rng.random(), rng.random(), rng.uniform(.01, .035), rng.uniform(1, 2.6), rng.random() * 6) for _ in range(55)]
+        self.flujo = pygame.Surface((W, H), pygame.SRCALPHA)
+        for x in range(8, W, 34):
+            for y in range(0, H, 17):
+                if rng.random() < .08:
+                    self.flujo.blit(self._texto(rng.choice(HEX) + rng.choice(HEX), rng.choice((VERDE_OSC, VIOLETA_OSC))), (x, y))
+        self.velo = pygame.Surface((W, H), pygame.SRCALPHA)
+        self.velo.fill((255, 255, 255, 170))
+        for i in range(12):                       # hueco suave alrededor del ojo
+            k = 1.5 - i * .05
+            caja = pygame.Rect(0, 0, self.R * 2 * k, self.R * 1.25 * k)
+            caja.center = (self.cx, self.cy)
+            pygame.draw.ellipse(self.velo, (255, 255, 255, max(0, 150 - i * 22)), caja)
+        self.capa = pygame.Surface((W, H), pygame.SRCALPHA)
+        self.mascara = pygame.Surface((W, H), pygame.SRCALPHA)
+        self.iris = pygame.Surface((W, H), pygame.SRCALPHA)
 
-    def _crear_venas(self):
-        """Venas ramificadas que nacen en las esquinas y avanzan hacia el iris."""
-        rng = random.Random(21)
-        mapa = np.zeros(self.X.shape, dtype=np.float32) + 9.0   # 9 = sin vena
+    def _crear_iris(self, rng):
+        """Iris a doble resolución (bordes finos al reducir): filamentos violeta, lila y menta."""
+        r = self.ri * 2
+        s = pygame.Surface((int(r * 2.1), int(r * 2.1)), pygame.SRCALPHA)
+        c = r * 1.05
+        polar = lambda a, d: (c + math.cos(a) * d * r, c + math.sin(a) * d * r)
+        for i in range(30):
+            k = i / 29
+            pygame.draw.circle(s, tono((24, 2, 58), (126, 58, 214), k ** .7), (c, c), r * (1 - .62 * k))
+        for desde, hasta, a_color, b_color, cuantos in (
+                (.50, .97, (70, 24, 150), (190, 120, 255), 420),
+                (.44, .78, (150, 80, 240), (244, 205, 255), 260),
+                (.30, .58, (70, 230, 190), (205, 255, 232), 190)):
+            for _ in range(cuantos):
+                a = rng.random() * math.tau
+                d0, d1 = desde + rng.random() * .1, hasta - rng.random() * .22
+                medio = polar(a + rng.uniform(-.06, .06), (d0 + d1) / 2)
+                pygame.draw.lines(s, tono(a_color, b_color, rng.random()), False, (polar(a, d0), medio, polar(a, d1)), 2)
+        pygame.draw.circle(s, (14, 0, 36), (c, c), r, int(r * .07))
+        pygame.draw.circle(s, (196, 140, 255), (c, c), r, 3)
+        return pygame.transform.smoothscale(s, (s.get_width() // 2, s.get_height() // 2))
 
-        def rama(x, y, ang, largo, avance):
-            for _ in range(largo):
-                ang += rng.uniform(-.5, .5)
-                x += math.cos(ang) * .025
-                y += math.sin(ang) * .025
-                avance += .025
-                i = int((x * self.r + self.tam[0] / 2) / self.cw)
-                j = int((y * self.r + self.tam[1] / 2) / self.ch)
-                if 0 <= i < self.cols and 0 <= j < self.filas:
-                    mapa[j, i] = min(mapa[j, i], avance)
-                if rng.random() < .07 and largo > 8:
-                    rama(x, y, ang + rng.choice((-.9, .9)), largo // 3, avance)
+    def _anillo(self, k, cantidad, color, rng):
+        r = self.ri * k
+        lado = int(r * 2 + self.R * .08)
+        s = pygame.Surface((lado, lado), pygame.SRCALPHA)
+        for i in range(cantidad):
+            a = i * math.tau / cantidad
+            g = self.chica.render(rng.choice(HEX), True, BLANCO if rng.random() < .08 else color)
+            g = pygame.transform.rotate(g, -math.degrees(a) - 90)
+            s.blit(g, g.get_rect(center=(lado / 2 + math.cos(a) * r, lado / 2 + math.sin(a) * r)))
+        return s
 
-        for lado in (-1, 1):
-            for n in range(7):
-                y = (n - 3) * .09
-                rama(lado * 1.3, y, math.pi if lado > 0 else 0.0, rng.randint(22, 38), 0.0)
-        return mapa
+    def _texto(self, t, color, fuente=None):
+        fuente = fuente or self.ui
+        clave = (t, color, id(fuente))
+        g = self._textos.get(clave)
+        if g is None:
+            if len(self._textos) > 300:
+                self._textos.clear()
+            g = self._textos[clave] = fuente.render(t, True, color)
+        return g
 
-    # ---------- animación exclusiva ----------
+    # ---------- animaciones ----------
     def despertar(self, ahora):
+        """Protocolo Negro (conserva el nombre público que usa la app)."""
         if ahora - self.inicio > DURACION:
-            self.inicio = ahora
+            self.inicio, self.anim = ahora, None
 
-    def _fase(self, ahora):
-        if self.proxima is None:
-            self.proxima = ahora + 12
+    def iniciar(self, nombre, ahora):
+        if ahora - self.inicio > DURACION:
+            self.anim, self.t0 = nombre, ahora
+
+    def deep_scan(self, ahora):
+        self.iniciar("scan", ahora)
+
+    def breach(self, ahora):
+        self.iniciar("breach", ahora)
+
+    def system_awakening(self, ahora):
+        self.iniciar("boot", ahora)
+
+    def _fases(self, ahora):
+        if self.nacido is None:
+            self.nacido, self.proxima, self.auto = ahora, ahora + 30, ahora + 13
+            self.system_awakening(ahora)
         if ahora >= self.proxima:
             self.despertar(ahora)
-            self.proxima = ahora + random.uniform(25, 40)
+            self.proxima = ahora + random.uniform(30, 45)
+        if self.anim and ahora - self.t0 > ANIMS[self.anim]:
+            self.anim = None
+        if ahora >= self.auto:
+            self.iniciar(random.choice(("scan", "scan", "breach")), ahora)
+            self.auto = ahora + random.uniform(12, 20)
         s = ahora - self.inicio
-        return s if 0 <= s <= DURACION else None
+        s = s if 0 <= s <= DURACION else None
+        p = (ahora - self.t0) / ANIMS[self.anim] if self.anim else 0.0
+        return s, p
 
     # ---------- dibujo ----------
+    def _parpado(self, signo, abre, escala=1.0):
+        puntos = []
+        for i in range(41):
+            u = i / 20 - 1
+            c = max(0.0, 1 - u * u)
+            alto = -.52 * c ** .8 * (1 - .14 * u) if signo < 0 else .38 * c ** .95
+            puntos.append((self.cx + u * self.R * escala, self.cy + (-.10 * u + alto * abre * escala) * self.R))
+        return puntos
+
     def dibujar(self, pantalla, mx, my, abre, pupila, ahora, audio=0.0):
         if pantalla.get_size() != self.tam:
             self._preparar(*pantalla.get_size())
         W, H = self.tam
-        X, Y = self.X, self.Y
-        s = self._fase(ahora)
-        poder = 0.0 if s is None else float(min(1.0, s / 1.2, (DURACION - s) / 1.0))
-        self.animation_power = poder
+        R, ri, cx, cy = self.R, self.ri, self.cx, self.cy
+        s, p = self._fases(ahora)
+        poder = 0.0 if s is None else max(0.0, min(1.0, s / .8, (DURACION - s) / .8))
+        self.animation_power = max(poder, max(0.0, min(1.0, p * 5, (1 - p) * 5)) if self.anim else 0.0)
+        corte = math.sin(math.pi * p) if self.anim == "breach" else 0.0
+        if s is not None and s < 1.5:
+            corte = math.sin(math.pi * s / 1.5)
+        arranque = p if self.anim == "boot" else 1.0
+        fijado = s is not None and s > 4.5
 
-        # Forma del ojo: almendra afilada, asimétrica y con la punta exterior elevada
-        u = np.clip(X / 1.30, -1, 1)
-        eje = -.10 * u + .03
-        curva = np.clip(1 - u * u, 0, 1)
-        arriba = eje - .66 * curva ** .80 * (1 - .14 * u) * abre
-        abajo = eje + .47 * curva ** .95 * (1 + .10 * u) * abre
-        dentro = suave(0, .03, Y - arriba) * suave(0, .03, abajo - Y) * (np.abs(X) < 1.30)
+        pantalla.blit(self.fondo, (0, 0))
+        self.capa.fill((0, 0, 0, 0))
+        y = int(ahora * 20) % H
+        self.capa.blit(self.flujo, (0, y))
+        self.capa.blit(self.flujo, (0, y - H))
+        self.capa.blit(self.velo, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        pantalla.blit(self.capa, (0, 0))
+        for x, yy, vel, tam, fase in self.motas:
+            brillo = .35 + .65 * (.5 + .5 * math.sin(ahora * 1.3 + fase))
+            pos = (x * W + math.sin(ahora * .4 + fase) * 14, (yy - ahora * vel) % 1 * H)
+            pygame.draw.circle(pantalla, tono(FONDO, (190, 160, 255) if fase > 1.5 else VERDE, brillo), pos, tam)
+        pantalla.blit(self.halo, self.halo.get_rect(center=(cx, cy)), special_flags=pygame.BLEND_RGB_ADD)
 
-        # --- piel alrededor ---
-        d = np.sqrt((X / 1.75) ** 2 + (Y / 1.08) ** 2)
-        luz = np.clip(1 - d, 0, 1) ** .75
-        img = np.stack((118 * luz, 26 * luz, 172 * luz), axis=-1).astype(np.float32)
-        img *= (.82 + .36 * self.grano)[..., None]
-        # pliegue del párpado, cuenca hundida y bordes húmedos
-        pliegue = eje - .90 * curva ** .65
-        img = mezcla(img, (8, 0, 18), np.exp(-((Y - pliegue) / .05) ** 2) * curva ** .3 * .9)
-        img = mezcla(img, (150, 65, 190), np.exp(-((Y - pliegue - .09) / .07) ** 2) * curva * .45)
-        ojeras = eje + .68 * curva ** .6
-        img = mezcla(img, (18, 0, 35), np.exp(-((Y - ojeras) / .09) ** 2) * curva * .7)
-        en_ancho = (np.abs(X) < 1.32)
-        img = mezcla(img, (185, 80, 205), np.exp(-((Y - abajo - .035) / .025) ** 2) * en_ancho * .8)
-        img = mezcla(img, (10, 0, 20), np.exp(-((Y - arriba + .045) / .040) ** 2) * en_ancho * .95)
+        arriba, abajo = self._parpado(-1, abre), self._parpado(1, abre)
+        borde = arriba + abajo[::-1]
 
-        # --- globo ocular ---
-        esfera = np.clip(1 - (X / 1.38) ** 2 - (Y / .92) ** 2, 0, 1)
-        blanco = (.22 + .78 * esfera ** .65)[..., None] * np.array((196, 132, 238), np.float32)
-        blanco *= (.90 + .20 * self.grano)[..., None]
-        venas = (self.venas < .55 + .95 * poder)
-        blanco = mezcla(blanco, (112, 8, 118), venas * (.65 + .30 * poder))
-
-        # --- iris ---
-        ix, iy = mx * .34, my * .15
-        dx, dy = X - ix, Y - iy
-        dist = np.sqrt(dx * dx + dy * dy)
-        ang = np.arctan2(dy, dx) / (2 * math.pi) + .5
-        ri = .46
-        rn = dist / ri
-        giro = poder * .10 * np.sin(rn * 7 - ahora * 4)
-        a = (ang + giro) % 1.0
-        f1 = self.fibras[(a * 255).astype(int)]
-        f2 = self.fibras2[((a + rn * .05) % 1.0 * 96).astype(int)]
-        fibra = .55 * f1 + .45 * f2
-        iris = np.stack((95 + 120 * fibra, 8 + 75 * fibra ** 2, 165 + 90 * fibra), axis=-1).astype(np.float32)
-        iris *= (.70 + .45 * np.clip(dy / ri + .5, 0, 1))[..., None]      # reflejo abajo
-        collar = np.exp(-((rn - .52 - .05 * f2) / .07) ** 2)
-        iris = mezcla(iris, (245, 150, 255), collar * (.55 + .40 * audio))
-        iris = mezcla(iris, (22, 0, 45), suave(.78, 1.0, rn))              # anillo limbar
-
-        # --- pupila: se dilata, y durante el despertar se vuelve una rendija ---
-        rp = ri * min(.78, .18 + .62 * pupila)
-        rp *= 1 + .025 * math.sin(ahora * 2.3)                             # respira
-        ancho = rp * (1 - .78 * poder)
-        alto = rp * (1 + .75 * poder)
-        forma_p = np.sqrt((dx / ancho) ** 2 + (dy / alto) ** 2)
-        if poder > 0:
-            iris = mezcla(iris, (255, 190, 255), np.exp(-((forma_p - 1.25) / .22) ** 2) * poder)
-        iris = mezcla(iris, (2, 0, 6), 1 - suave(.92, 1.10, forma_p))
-
-        globo = mezcla(blanco, iris, 1 - suave(.95, 1.06, rn))
-        # sombra que proyecta el párpado superior
-        globo *= (.22 + .78 * suave(0, .34, Y - arriba))[..., None]
-        # reflejos de luz (lo que hace que parezca vivo)
-        for gx, gy, rx, ry, k in ((-.15, -.13, .085, .070, 1.0), (.14, .14, .045, .035, .75)):
-            g = np.sqrt(((dx - gx) / rx) ** 2 + ((dy - gy) / ry) ** 2)
-            globo = mezcla(globo, (255, 245, 255), (1 - suave(.7, 1.2, g)) * k)
-        # carúncula (lagrimal)
-        lag = np.sqrt(((X + 1.12) / .14) ** 2 + ((Y - .13 * abre ** .5) / .08) ** 2)
-        globo = mezcla(globo, (172, 45, 150), 1 - suave(.7, 1.1, lag))
-        img = mezcla(img, (0, 0, 0), dentro) + globo * dentro[..., None]
-
-        # el fondo se apaga mientras despierta
-        if poder > 0:
-            img *= (1 - .55 * poder * (1 - dentro))[..., None]
-
-        self._pintar_ascii(pantalla, np.clip(img, 0, 255))
-        self._pintar_digitos(pantalla, ahora, ix, iy, poder)
-        self._pintar_pestanas(pantalla, abre)
-        if poder > 0:
-            self._pintar_ojos_ocultos(pantalla, s, ix, iy)
-        estado = "DESPERTANDO" if poder > 0 else "OBSERVANDO"
-        etiqueta = self.ui.render(f"{NOMBRE}  //  {estado}", True, (205, 135, 255))
-        pantalla.blit(etiqueta, (14, H - 24))
-
-    def _pintar_ascii(self, pantalla, img):
-        W, H = self.tam
-        # fondo tenue bajo las letras para que el volumen se lea
-        base = pygame.surfarray.make_surface((img * .38).astype(np.uint8).swapaxes(0, 1))
-        pantalla.blit(pygame.transform.scale(base, (self.cols * self.cw, self.filas * self.ch)), (0, 0))
-
-        brillo = img.max(axis=-1) / 255.0
-        idx = (brillo ** .85 * (len(CHARS) - 1)).astype(int)
-        q = (np.clip(img * 1.15, 0, 255) / 36).astype(int)          # 8 niveles por canal
-        clave = idx * 512 + q[..., 0] * 64 + q[..., 1] * 8 + q[..., 2]
-        js, iss = np.nonzero(idx)
-        lote = []
-        for j, i, k in zip(js.tolist(), iss.tolist(), clave[js, iss].tolist()):
-            g = self.glifos.get(k)
-            if g is None:
-                n, c = divmod(k, 512)
-                color = (c // 64 * 36, c // 8 % 8 * 36, c % 8 * 36)
-                g = self.glifos[k] = self.fuente.render(CHARS[n], True, color)
-            lote.append((g, (i * self.cw, j * self.ch)))
-        pantalla.blits(lote, False)
-
-    def _punto(self, x, y):
-        return (self.tam[0] / 2 + x * self.r, self.tam[1] / 2 + y * self.r)
-
-    def _pintar_digitos(self, pantalla, ahora, ix, iy, poder):
-        """Capa numérica visible: los dígitos forman anillos y pequeñas corrientes."""
-        W, H = self.tam
-        if not hasattr(self, "_fuente_digitos"):
-            self._fuente_digitos = pygame.font.SysFont("consolas", max(10, self.ch + 5), bold=True)
-            self._cache_digitos = {}
-        # Centro del iris en coordenadas de pantalla.
-        cx, cy = self._punto(ix, iy)
-        radio = self.r * .46
-        paso = max(12, self.cw * 2)
-        columnas = int((radio * 2) // paso)
-        filas = int((radio * 2) // paso)
-        for gy in range(filas + 1):
-            for gx in range(columnas + 1):
-                px = cx - radio + gx * paso
-                py = cy - radio + gy * paso
-                dx, dy = (px - cx) / max(1, radio), (py - cy) / max(1, radio)
-                distancia = math.hypot(dx, dy)
-                if distancia > 1.0 or distancia < .24:
-                    continue
-                # Patrón pseudoaleatorio estable que cambia lentamente con el tiempo.
-                columna = gx + gy * 17
-                pulso = (math.sin(ahora * 2.1 + columna * .73) + 1) * .5
-                valor = (columna * 7 + int(ahora * 2 + gy * 3)) % 16
-                caracter = "0123456789ABCDEF"[valor]
-                color = (int(125 + 105 * pulso), int(55 + 90 * pulso), 255)
-                clave = (caracter, color)
-                glyph = self._cache_digitos.get(clave)
-                if glyph is None:
-                    glyph = self._fuente_digitos.render(caracter, True, color)
-                    self._cache_digitos[clave] = glyph
-                # Los dígitos resaltan más durante el despertar, sin tapar la pupila.
-                glyph.set_alpha(int(105 + 125 * pulso + 20 * poder))
-                pantalla.blit(glyph, (int(px - glyph.get_width()/2), int(py - glyph.get_height()/2)))
-
-        # Corrientes hexadecimales discretas en los laterales del ojo.
-        fuente = pygame.font.SysFont("consolas", max(9, self.ch + 1), bold=True)
-        for lado in (-1, 1):
-            for n in range(8):
-                x = W / 2 + lado * self.r * (1.08 + .12 * (n % 3))
-                y = H / 2 - self.r * .68 + n * self.r * .19
-                avance = (n * 5 + int(ahora * (3 + poder * 5))) % 16
-                texto = f"{avance:X}{(avance * 7 + n) % 16:X}"
-                brillo = int(75 + 125 * ((math.sin(ahora * 1.7 + n) + 1) * .5))
-                glyph = fuente.render(texto, True, (brillo, 65, 255))
-                glyph.set_alpha(115 + int(100 * poder))
-                pantalla.blit(glyph, (int(x), int(y)))
-
-    def _pintar_pestanas(self, pantalla, abre):
-        for n, (a, b) in enumerate(self.pestanas):
-            sup = n < 46
-            u = -.94 + 1.90 * ((n / 45) if sup else ((n - 46) / 23))
-            curva = max(0.0, 1 - u * u)
-            eje = -.10 * u + .03
-            if sup:
-                y = eje - .66 * curva ** .80 * (1 - .14 * u) * abre
-                largo = .15 + .18 * a + .08 * max(0, u)
-                sy = -1 + 1.6 * (1 - abre)          # al cerrar, caen hacia abajo
-            else:
-                y = eje + .47 * curva ** .95 * (1 + .10 * u) * abre
-                largo = .05 + .09 * a
-                sy = 1
-            x = u * 1.30
-            lado = u * .85 + (b - .5) * .22
-            # curva: sale hacia un lado y la punta se riza hacia arriba
-            p0 = (x, y)
-            p1 = (x + lado * largo * .35, y + sy * largo * .85)
-            p2 = (x + lado * largo * 1.30, y + sy * largo * .65)
-            izq, der = [], []
-            grosor = .022 if sup else .010
-            for i in range(9):
-                k = i / 8
-                cx = (1 - k) ** 2 * p0[0] + 2 * k * (1 - k) * p1[0] + k * k * p2[0]
-                cy = (1 - k) ** 2 * p0[1] + 2 * k * (1 - k) * p1[1] + k * k * p2[1]
-                g = grosor * (1 - k)
-                izq.append(self._punto(cx - g, cy))
-                der.append(self._punto(cx + g, cy))
-            pygame.draw.polygon(pantalla, (8, 0, 14), izq + der[::-1])
-            pygame.draw.aalines(pantalla, (105, 40, 150), False, izq)
-
-    def _pintar_ojos_ocultos(self, pantalla, s, ix, iy):
-        """Pequeños ojos se abren en la oscuridad, uno por uno, y todos miran al centro."""
-        W, H = self.tam
-        sitios = ((.10, .17), (.89, .14), (.07, .72), (.93, .68), (.26, .90), (.76, .89), (.50, .07), (.17, .44))
-        capa = pygame.Surface((W, H), pygame.SRCALPHA)
-        for n, (fx, fy) in enumerate(sitios):
-            t = s - 1.0 - n * .42
-            if t < 0:
+        # --- interior del ojo: todo va a una capa que recortan los párpados ---
+        capa = self.iris
+        capa.fill((0, 0, 0, 0))
+        ix, iy = cx + mx * R * .22, cy + my * R * .09
+        capa.blit(self.esclera, self.esclera.get_rect(center=(cx, cy)))
+        disco = pygame.transform.rotozoom(self.disco, math.sin(ahora * .25) * 8 + corte * 40,
+                                          1 + .008 * math.sin(ahora * 2) + corte * .15)
+        capa.blit(disco, disco.get_rect(center=(ix, iy)))
+        for n, versiones in enumerate(self.anillos):
+            if arranque < .2 + n * .3:
                 continue
-            a = min(1.0, t * 3, max(0.0, (DURACION - .4 - s) * 2.5))
-            if .0 < (s * 1.3 + n * .7) % 2.9 < .14:        # cada uno parpadea a su ritmo
-                a *= .1
-            if a <= .02:
-                continue
-            x, y = fx * W, fy * H
-            w = self.r * (.11 + .03 * (n % 3))
-            h = w * .48 * a
-            borde = [(x + w * k, y - h * (1 - k * k)) for k in (i / 8 - 1 for i in range(17))]
-            borde += [(x - w * k, y + h * (1 - k * k)) for k in (i / 8 - 1 for i in range(17))]
-            pygame.draw.polygon(capa, (175, 90, 225, int(200 * a)), borde)
-            dx, dy = W / 2 - x, H / 2 - y
-            d = math.hypot(dx, dy) or 1
-            p = (x + dx / d * w * .25, y + dy / d * h * .25)
-            pygame.draw.circle(capa, (60, 0, 105, 255), p, max(1, h * .80))
-            pygame.draw.ellipse(capa, (0, 0, 0, 255), (p[0] - w * .05, p[1] - h * .75, max(2, w * .1), max(2, h * 1.5)))
-            pygame.draw.lines(capa, (225, 160, 255, int(255 * a)), True, borde, 1)
+            giro = ahora * (7, -11)[n] * (1 + 9 * poder * (not fijado))
+            img = pygame.transform.rotozoom(versiones[int(ahora * 2 + n) % 2], giro % 360, 1 + corte * (.45, -.3)[n])
+            capa.blit(img, img.get_rect(center=(ix, iy)))
+        # pupila: diafragma hexagonal; al fijar el objetivo se vuelve rendija
+        rp = ri * (.22 + .28 * min(1.0, pupila) + .03 * audio)
+        ancho = rp * (.28 if fijado else 1.0)
+        hexa = [(ix + math.cos(a) * ancho, iy + math.sin(a) * rp * (1.25 if fijado else 1))
+                for a in (i * math.tau / 6 + ahora * .4 * (not fijado) - math.pi / 2 * fijado for i in range(6))]
+        brillo_p = VERDE if fijado else (178, 140, 255)
+        pygame.draw.ellipse(capa, brillo_p, (ix - ancho * 1.09, iy - rp * 1.09, ancho * 2.18, rp * 2.18), 3)
+        pygame.draw.ellipse(capa, (5, 0, 14), (ix - ancho, iy - rp, ancho * 2, rp * 2))
+        pygame.draw.aalines(capa, (70, 190, 150), True, [(ix + (x - ix) * .62, iy + (y - iy) * .62) for x, y in hexa])
+        pygame.draw.circle(capa, VERDE if fijado else BLANCO, (ix, iy), max(2, ri * .03))
+        # sombra bajo el párpado y reflejos de cristal
+        sombra = [(x, y + R * .045) for x, y in arriba]
+        pygame.draw.lines(capa, (14, 0, 32), False, sombra, max(2, int(R * .07)))
+        for dx, dy, radio in ((-.34, -.34, .085), (.30, .28, .04)):
+            q = (ix + dx * ri, iy + dy * ri)
+            pygame.draw.circle(capa, (198, 170, 255), q, ri * radio * 1.35)
+            pygame.draw.circle(capa, (255, 252, 255), q, ri * radio)
+        barrido = p if self.anim == "scan" else ((s - 1.5) / 1.5) % 1 if s is not None and 1.5 < s < 4.5 else None
+        if barrido is not None:
+            yy = cy + (barrido - .5) * R
+            for d, col in ((-8, VERDE_OSC), (-4, VERDE_OSC), (0, VERDE)):
+                pygame.draw.line(capa, col, (cx - R, yy + d), (cx + R, yy + d), 2)
+        self.mascara.fill((0, 0, 0, 0))
+        pygame.draw.polygon(self.mascara, (255, 255, 255, 255), borde)
+        capa.blit(self.mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         pantalla.blit(capa, (0, 0))
+
+        # --- párpados en cintas de luz y pestañas curvas, por delante del iris ---
+        for pts, signo, grosor in ((arriba, -1, .034), (abajo, 1, .016)):
+            otro = [(x, y + signo * R * grosor * math.sin(math.pi * i / 40)) for i, (x, y) in enumerate(pts)]
+            pygame.draw.polygon(pantalla, (170, 92, 255), pts + otro[::-1])
+            pygame.draw.aalines(pantalla, (236, 208, 255), False, pts)
+        for i in range(4, 39, 2):
+            x, y = arriba[i]
+            u = (i - 20) / 20
+            largo = R * (.13 + .07 * u + .025 * (i % 4 == 0)) * (.35 + .65 * abre)
+            p1 = (x + u * largo * .5, y - largo * .9)
+            p2 = (x + u * largo * 1.5 + largo * .1, y - largo * .95 - math.sin(ahora * 1.4 + i) * 2)
+            curva = [tuple((1 - k) ** 2 * a + 2 * k * (1 - k) * b + k * k * c for a, b, c in zip((x, y), p1, p2))
+                     for k in (j / 10 for j in range(11))]
+            ancha = [(a + R * .011 * (1 - j / 10), b) for j, (a, b) in enumerate(curva)]
+            pygame.draw.polygon(pantalla, (146, 76, 232), curva + ancha[::-1])
+            pygame.draw.aalines(pantalla, (206, 160, 255), False, curva)
+            if i % 6 == 4:
+                pygame.draw.circle(pantalla, VERDE, p2, 2)
+        for i in range(4, 37, 4):                       # destellos bajo el ojo
+            x, y = abajo[i]
+            g = self._texto(HEX[(i + int(ahora * 2)) % 16], (112, 82, 176), self.chica)
+            pantalla.blit(g, g.get_rect(center=(x, y + R * .08)))
+
+        # resplandor: copia reducida y ampliada, sumada encima
+        luz = pygame.transform.smoothscale(pantalla, (W // 7, H // 7))
+        luz = pygame.transform.smoothscale(luz, (W, H))
+        luz.fill((135, 125, 160), special_flags=pygame.BLEND_RGB_MULT)
+        pantalla.blit(luz, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+
+        self._hud(pantalla, ahora, s, p, mx, my, ix, iy)
+        if corte > .05:
+            rng = random.Random(int(ahora * 14))
+            for _ in range(int(2 + corte * 6)):
+                yy, h = rng.randrange(H - 10), rng.randint(2, 9)
+                pantalla.blit(pantalla.subsurface((0, yy, W, h)).copy(), (rng.randint(-30, 30) * corte, yy))
+
+    def _hud(self, pantalla, ahora, s, p, mx, my, ix, iy):
+        # el tercio inferior queda libre para los mensajes de la app
+        W, H = self.tam
+        R = self.R
+        estado = ("PROTOCOLO NEGRO" if s is not None else
+                  {"scan": "DEEP SCAN", "breach": "BREACH", "boot": "SYSTEM AWAKENING"}.get(self.anim, "OBSERVANDO"))
+        g = self._texto(f"{NOMBRE}  //  {estado}", BLANCO)
+        pantalla.blit(g, g.get_rect(midtop=(W / 2, 44)))
+        for n, t in enumerate(("NODO VGL-07", f"X {mx:+.2f}  Y {my:+.2f}", f"ACTIVO {int(ahora - self.nacido):05d}s")):
+            pantalla.blit(self._texto(t, VERDE), (12, 44 + n * 16))
+        for n, t in enumerate(("ENLACE ESTABLE", "LENTE 01 [ON]", "REGISTRO " + "|" * (2 + int(ahora * 3) % 7))):
+            g = self._texto(t, VERDE_OSC)
+            pantalla.blit(g, (W - g.get_width() - 12, 44 + n * 16))
+        if s is None or s < 1.5:
+            if s is not None:
+                g = self._texto("// INTRUSIÓN //", VERDE, self.grande)
+                pantalla.blit(g, g.get_rect(center=(self.cx, H * .74)))
+            return
+        # mira que se cierra sobre el iris
+        k = min(1.0, (s - 1.5) / 3.0)
+        d = R * (1.25 - .77 * k * k * (3 - 2 * k))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                x, y = ix + sx * d, iy + sy * d * .8
+                pygame.draw.lines(pantalla, VERDE, False, ((x - sx * R * .1, y), (x, y), (x, y - sy * R * .1)), 3)
+        log = ("> acceso a lente ........ OK", "> patrón detectado", "> trazando coordenadas", "> registro coincide")
+        for n, t in enumerate(log[:int((s - 1.5) * 1.4) + 1]):
+            pantalla.blit(self._texto(t, VERDE), (12, 104 + n * 16))
+        if s > 4.5:
+            if int(s * 5) % 2 or s > 5.5:
+                g = self._texto("OBJETIVO FIJADO", VERDE, self.grande)
+                pantalla.blit(g, g.get_rect(center=(self.cx, H * .74)))
+            for n, (fx, fy) in enumerate(((.03, .28), (.85, .28), (.03, .48), (.85, .48))):
+                if s < 4.8 + n * .3:
+                    continue
+                caja = pygame.Rect(W * fx, H * fy, W * .12, H * .13)
+                pantalla.fill(FONDO, caja)
+                pygame.draw.rect(pantalla, VERDE_OSC, caja, 1)
+                pygame.draw.ellipse(pantalla, VIOLETA, caja.inflate(-caja.w * .3, -caja.h * .5), 2)
+                pygame.draw.circle(pantalla, VERDE, (caja.centerx + mx * 8, caja.centery + my * 5), caja.h * .12)
+                pantalla.blit(self._texto(f"CAM {n + 1:02d}", VERDE), (caja.x + 4, caja.y + 2))
 
 
 if __name__ == "__main__":
@@ -324,10 +319,13 @@ if __name__ == "__main__":
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
                 corriendo = False
-            elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_SPACE:
-                parpadeo = t
-            elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_x:
-                tema.despertar(t)
+            elif ev.type == pygame.KEYDOWN:
+                if ev.key == pygame.K_SPACE:
+                    parpadeo = t
+                accion = {pygame.K_x: tema.despertar, pygame.K_1: tema.deep_scan,
+                          pygame.K_2: tema.breach, pygame.K_3: tema.system_awakening}.get(ev.key)
+                if accion:
+                    accion(t)
         if t - parpadeo > 4:
             parpadeo = t
         f = (t - parpadeo) / .24
@@ -335,8 +333,7 @@ if __name__ == "__main__":
         W, H = pantalla.get_size()
         px, py = pygame.mouse.get_pos()
         mx, my = math.tanh((px - W / 2) / (W * .45)), math.tanh((py - H / 2) / (H * .45))
-        pupila = .2 + .38 * max(0, 1 - math.hypot(mx, my))
-        tema.dibujar(pantalla, mx, my, abre, pupila, t)
+        tema.dibujar(pantalla, mx, my, abre, .2 + .38 * max(0, 1 - math.hypot(mx, my)), t)
         pygame.display.flip()
         reloj.tick(30)
     pygame.quit()
