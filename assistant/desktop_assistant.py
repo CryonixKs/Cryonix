@@ -83,7 +83,7 @@ class DesktopAssistant:
             import psutil
             battery = psutil.sensors_battery()
             memory = psutil.virtual_memory()
-            disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\\\")
+            disk = psutil.disk_usage(os.path.join(os.environ.get("SystemDrive", "C:"), os.sep))
             return {
                 "battery": battery.percent if battery else None,
                 "charging": battery.power_plugged if battery else None,
@@ -141,37 +141,37 @@ class DesktopAssistant:
 
         # Consultas locales del PC.
         pc = self._pc_snapshot()
-        if re.search(r"\\b(bater[ií]a|bater[ií]as|carga|porcentaje de carga)\\b", low):
+        if re.search(r"\b(bater[ií]a|bater[ií]as|carga|porcentaje de carga)\b", low):
             if pc.get("battery") is None:
                 answer = "Este equipo no informa una batería. Si es una PC de escritorio, es normal."
             else:
                 state = "y está conectada a la corriente" if pc.get("charging") else "y funciona con batería"
                 answer = f"Te queda {pc['battery']:.0f}% de batería {state}."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_battery"})
-        if re.search(r"\\b(procesos|procesos abiertos|procesos activos)\\b", low):
+        if re.search(r"\b(procesos|procesos abiertos|procesos activos)\b", low):
             answer = f"Ahora mismo hay {pc['processes']} procesos en ejecución." if pc.get("processes") is not None else "No pude consultar los procesos."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_processes"})
-        if re.search(r"\\b(ram|memoria)\\b", low):
+        if re.search(r"\b(ram|memoria)\b", low):
             answer = f"Usas {pc['ram_percent']:.0f}% de RAM: {self._bytes(pc['ram_used'])} de {self._bytes(pc['ram_total'])}." if pc.get("ram_total") else "No pude consultar la RAM."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_ram"})
-        if re.search(r"\\b(cpu|procesador)\\b", low):
+        if re.search(r"\b(cpu|procesador)\b", low):
             answer = f"El procesador está usando aproximadamente {pc['cpu']:.0f}%." if pc.get("cpu") is not None else "No pude consultar el procesador."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_cpu"})
-        if re.search(r"\\b(espacio|disco|almacenamiento)\\b", low):
+        if re.search(r"\b(espacio|disco|almacenamiento)\b", low):
             answer = f"Tienes {self._bytes(pc['disk_free'])} libres de {self._bytes(pc['disk_total'])} en el disco del sistema." if pc.get("disk_free") is not None else "No pude consultar el disco."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_disk"})
-        if re.search(r"\\b(tiempo encendida|cu[aá]nto lleva encendida|uptime)\\b", low):
+        if re.search(r"\b(tiempo encendida|cu[aá]nto lleva encendida|uptime)\b", low):
             seconds = pc.get("uptime")
             answer = f"Tu PC lleva encendida {seconds // 3600} horas y {(seconds % 3600) // 60} minutos." if seconds is not None else "No pude calcular el tiempo encendida."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_uptime"})
-        if re.search(r"\\b(sistema operativo|versi[oó]n de windows|qu[eé] windows|n[uú]cleos)\\b", low):
+        if re.search(r"\b(sistema operativo|versi[oó]n de windows|qu[eé] windows|n[uú]cleos)\b", low):
             answer = f"Tu sistema es {pc.get('os', 'Windows')} y tiene {pc.get('cores', 'un número desconocido de')} procesadores lógicos."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_system"})
 
         # Datos de la sesión multimedia actual de Spotify.
         spotify = self.spotify_provider() if self.spotify_provider else {}
-        track_question = re.search(r"\\b(escuchando|reproduciendo|sonando|canci[oó]n|tema|pista|spotify)\\b", low)
-        fact_question = re.search(r"\\b(curioso|curiosidad|dato|datos|historia|significado|de qu[eé] trata)\\b", low)
+        track_question = re.search(r"\b(escuchando|reproduciendo|sonando|canci[oó]n|tema|pista|spotify)\b", low)
+        fact_question = re.search(r"\b(curioso|curiosidad|dato|datos|historia|significado|de qu[eé] trata)\b", low)
         if track_question or fact_question:
             if not spotify.get("playing") or not spotify.get("title"):
                 return AssistantResult(self._style("No detecto una canción reproduciéndose en Spotify ahora mismo.", theme),
