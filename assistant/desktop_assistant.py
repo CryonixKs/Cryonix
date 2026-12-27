@@ -96,15 +96,24 @@ class DesktopAssistant:
                 "uptime": max(0, int(datetime.now().timestamp() - psutil.boot_time())),
                 "os": __import__("platform").platform(),
                 "cores": psutil.cpu_count(logical=True),
-                "top_ram": sorted(
-                    ((p.info.get("name") or "Proceso desconocido", p.info["memory_info"].rss)
-                     for p in psutil.process_iter(["name", "memory_info"])
-                     if p.info.get("memory_info") is not None),
-                    key=lambda item: item[1], reverse=True
-                )[:3],
+                "top_ram": self._top_processes(psutil),
             }
         except Exception:
             return {}
+
+    @staticmethod
+    def _top_processes(psutil_module) -> list:
+        rows = []
+        try:
+            for process in psutil_module.process_iter(["name"]):
+                try:
+                    name = process.info.get("name") or "Proceso desconocido"
+                    rows.append((name, process.memory_info().rss))
+                except (psutil_module.Error, OSError):
+                    continue
+        except Exception:
+            return []
+        return sorted(rows, key=lambda item: item[1], reverse=True)[:3]
 
     @staticmethod
     def _bytes(value: int) -> str:
