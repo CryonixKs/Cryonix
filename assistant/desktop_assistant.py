@@ -190,6 +190,25 @@ class DesktopAssistant:
             answer = f"Tu sistema es {pc.get('os', 'Windows')} y tiene {pc.get('cores', 'un número desconocido de')} procesadores lógicos."
             return AssistantResult(self._style(answer, theme), data={"intent": "pc_system"})
 
+        # Las órdenes de abrir aplicaciones tienen prioridad sobre las consultas de Spotify.
+        # Así, "abre Spotify" nunca se interpreta como "¿qué estoy escuchando?".
+        open_match = re.fullmatch(r"(?:abre|abrir|inicia|iniciar|ejecuta)\\s+(?:la\\s+)?(.+)", low)
+        if open_match:
+            open_target = open_match.group(1).strip(" .!?")
+            open_app = APP_ALIASES.get(open_target)
+            if open_app:
+                try:
+                    if os.name == "nt":
+                        os.startfile(APP_OPEN_TARGETS.get(open_target, open_app[1]))
+                    else:
+                        subprocess.Popen([open_app[1]])
+                    return AssistantResult(
+                        self._style(f"He abierto {open_app[0]}.", theme),
+                        action="open_app", data={"app": open_target},
+                    )
+                except OSError:
+                    return AssistantResult(f"No pude abrir {open_app[0]}. Comprueba que esté instalado.")
+
         # Datos de la sesión multimedia actual de Spotify.
         spotify = self.spotify_provider() if self.spotify_provider else {}
         track_question = re.search(r"\b(escuchando|reproduciendo|sonando|canci[oó]n|tema|pista|spotify)\b", low)
