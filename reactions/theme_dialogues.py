@@ -11,7 +11,7 @@ import random
 # Cada banco mantiene coherencia temática: sujeto + acción + hallazgo + remate.
 # Los eventos tienen bancos separados para que una reacción no suene genérica.
 PROFILES = {
-    "original": {
+    "anomaly": {
         "general": {
             "subjects": ("mi núcleo", "el cursor", "una carpeta", "mi memoria", "ese píxel", "un proceso", "la ventana de atrás", "mi subsistema curioso", "el escritorio", "una variable", "mi paciencia", "un atajo"),
             "actions": ("se robó", "adoptó", "escondió", "confundió", "duplicó", "persiguió", "desordenó", "se encariñó con", "dejó suelto", "está negociando con"),
@@ -133,8 +133,8 @@ class ThemeDialogues:
         self.recent_global.append(line)
         del self.recent_global[:-100]
 
-    def generate(self, theme="original", event=None):
-        theme = theme if theme in PROFILES else "original"
+    def generate(self, theme="anomaly", event=None):
+        theme = theme if theme in PROFILES else "anomaly"
         profile = PROFILES[theme]
         event = self.EVENT_ALIASES.get(event, event)
         key = (theme, event or "general")
