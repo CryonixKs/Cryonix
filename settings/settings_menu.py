@@ -67,7 +67,7 @@ class SettingsMenu:
                 elif kind == "theme":
                     current = self.settings.get("eye_theme", "vigilia")
                     order = ("anomaly", "vigilia", "angel", "relojero", "glitch")
-                    new_value = order[(order.index(current) + 1) % len(order)] if current in order else "original"
+                    new_value = order[(order.index(current) + 1) % len(order)] if current in order else "anomaly"
                     self.settings.set("eye_theme", new_value)
                     return ("theme", new_value)
                 elif kind == "level":
