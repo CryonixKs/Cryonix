@@ -1316,7 +1316,7 @@ def main():
             intensidad_sonora = getattr(vigilia, "animation_power", 0.0)
         elif tema_nombre in temas_extra:
             intensidad_sonora = getattr(temas_extra[tema_nombre], "animation_power", 0.0)
-        elif tema_nombre == "original":
+        elif tema_nombre == "anomaly":
             # ANOMALY: acompaña la rotura radial del ojo (Caos.rotura),
             # no la fuga independiente del iris ni los eventos de diálogo.
             progreso_rotura = (ahora - caos.ini) / 2.4
