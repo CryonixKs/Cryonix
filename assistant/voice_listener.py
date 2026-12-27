@@ -73,6 +73,15 @@ def _looks_like_command(text: str) -> bool:
 
 
 class VoiceListener:
+    # Se prefieren entradas externas habituales (USB, headsets y micrófonos dedicados).
+    # La lista se vuelve a consultar cada vez que se activa el asistente, para detectar
+    # auriculares conectados después de iniciar Cryonix.
+    _EXTERNAL_HINTS = (
+        "usb", "headset", "headphone", "microphone", "micrófono", "microfono",
+        "auricular", "earphone", "ch321", "senary", "hyperx", "logitech",
+        "razer", "corsair", "steelseries", "jbl", "fifine", "blue yeti",
+    )
+
     def __init__(self, on_command: Callable[[str], None], language: str = "es-SV"):
         self.on_command = on_command
         self.language = language
@@ -93,12 +102,75 @@ class VoiceListener:
             self._recognizer = sr.Recognizer()
             self._recognizer.dynamic_energy_threshold = True
             self._recognizer.pause_threshold = 0.65
-            devices = sr.Microphone.list_microphone_names()
-            print("[Cryonix Mic] Dispositivos detectados:")
-            for index, name in enumerate(devices):
-                print(f"  [{index}] {name}")
-            print("[Cryonix Mic] Usando el dispositivo predeterminado de Windows.")
-            self._microphone = sr.Microphone()
+            # Enumerar solo dispositivos que realmente tengan canales de entrada.
+            import pyaudio
+            audio = pyaudio.PyAudio()
+            input_devices = []
+            try:
+                for index in range(audio.get_device_count()):
+                    info = audio.get_device_info_by_index(index)
+                    if int(info.get("maxInputChannels", 0)) > 0:
+                        input_devices.append({
+                            "index": index,
+                            "name": str(info.get("name", f"Dispositivo {index}")),
+                        })
+                try:
+                    default_index = int(audio.get_default_input_device_info()["index"])
+                except Exception:
+                    default_index = None
+            finally:
+                audio.terminate()
+
+            if not input_devices:
+                raise RuntimeError(
+                    "Windows no muestra ningún micrófono con entrada de audio. "
+                    "Conecta el micrófono y revisa Configuración > Sistema > Sonido > Entrada."
+                )
+
+            print("[Cryonix Mic] Micrófonos/dispositivos de ENTRADA detectados:")
+            for item in input_devices:
+                marca = " (predeterminado de Windows)" if item["index"] == default_index else ""
+                print(f'  [{item["index"]}] {item["name"]}{marca}')
+
+            # CRYONIX_MIC_INDEX permite elegir un dispositivo concreto sin cambiar el código.
+            import os
+            requested_index = os.environ.get("CRYONIX_MIC_INDEX", "").strip()
+            selected_index = None
+            if requested_index:
+                try:
+                    requested_index = int(requested_index)
+                    if any(d["index"] == requested_index for d in input_devices):
+                        selected_index = requested_index
+                    else:
+                        print(f"[Cryonix Mic] El índice {requested_index} no es una entrada válida; se usará selección automática.")
+                except ValueError:
+                    print("[Cryonix Mic] CRYONIX_MIC_INDEX debe ser un número; se usará selección automática.")
+
+            if selected_index is None:
+                external = [
+                    d for d in input_devices
+                    if any(hint in d["name"].casefold() for hint in self._EXTERNAL_HINTS)
+                ]
+                # Si Windows ya usa un micrófono externo, respetarlo. Si no, preferir
+                # el primer micrófono externo detectado; finalmente usar el predeterminado.
+                if default_index is not None and any(
+                    d["index"] == default_index and d in external for d in input_devices
+                ):
+                    selected_index = default_index
+                elif external:
+                    selected_index = external[0]["index"]
+                elif default_index is not None and any(
+                    d["index"] == default_index for d in input_devices
+                ):
+                    selected_index = default_index
+                else:
+                    selected_index = input_devices[0]["index"]
+
+            selected_name = next(
+                d["name"] for d in input_devices if d["index"] == selected_index
+            )
+            print(f"[Cryonix Mic] Micrófono seleccionado: [{selected_index}] {selected_name}")
+            self._microphone = sr.Microphone(device_index=selected_index)
             # Calibración breve; el callback y la captura corren fuera del hilo gráfico.
             with self._microphone as source:
                 self._recognizer.adjust_for_ambient_noise(source, duration=0.45)
