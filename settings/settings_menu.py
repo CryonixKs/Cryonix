@@ -71,6 +71,9 @@ class SettingsMenu:
                 elif kind == "visual":
                     new_value = max(0, min(2, int(self.settings.get(key, 1)) + value))
                     self.settings.set(key, new_value)
+                elif kind == "theme":
+                    current = self.settings.get(key, "glitchcore")
+                    self.settings.set(key, "human_3d" if current == "glitchcore" else "glitchcore")
                 return None
         return None
 
@@ -128,6 +131,13 @@ class SettingsMenu:
         self._button(surface, (left+230, y, 50, 29), ("BAJA", "MEDIA", "ALTA")[visual],
                      ("none", "", 0), True)
         self._button(surface, (left+286, y, 34, 29), "+", ("visual", "visual_glitch_level", 1))
+        y += 48
+        self._text(surface, "Tema del ojo", (left, y+5))
+        theme = self.settings.get("visual_theme", "glitchcore")
+        self._button(surface, (left+190, y, 150, 29),
+                     "HUMAN 3D" if theme == "human_3d" else "GLITCHCORE",
+                     ("theme", "visual_theme", 0), theme == "human_3d",
+                     (220, 55, 75) if theme == "human_3d" else (0, 220, 235))
 
         y = y0+34
         for event_id, label in EVENT_LABELS:
