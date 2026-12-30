@@ -12,6 +12,7 @@ DEFAULTS: dict[str, Any] = {
     "dialogues_enabled": True,
     "camera_enabled": False,
     "visual_glitch_level": 1,
+    "visual_theme": "glitchcore",
     "event_frame_skip": True,
     "event_iris_escape": True,
     "event_expression_desync": True,
@@ -39,6 +40,8 @@ class SettingsManager:
                 self.data[key] = max(0, min(maximum, int(self.data[key])))
             except (TypeError, ValueError):
                 self.data[key] = DEFAULTS[key]
+        if self.data.get("visual_theme") not in ("glitchcore", "human_3d"):
+            self.data["visual_theme"] = DEFAULTS["visual_theme"]
         try:
             self.data["glitch_frequency"] = max(0.1, min(3.0, float(self.data["glitch_frequency"])))
         except (TypeError, ValueError):
@@ -66,6 +69,9 @@ class SettingsManager:
             value = max(0, min(2, int(value)))
         elif key == "glitch_frequency":
             value = max(0.1, min(3.0, float(value)))
+        elif key == "visual_theme":
+            if value not in ("glitchcore", "human_3d"):
+                raise ValueError("Tema visual no válido")
         elif isinstance(DEFAULTS[key], bool):
             value = bool(value)
         self.data[key] = value
