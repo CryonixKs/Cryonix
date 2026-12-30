@@ -12,6 +12,7 @@ from personality.personality_engine import PersonalityEngine
 from reactions.reaction_manager import ReactionManager
 from settings.settings_manager import SettingsManager
 from settings.settings_menu import SettingsMenu
+from themes.human_3d import Human3DEye
 
 R = random.uniform
 TAU = math.tau
@@ -508,6 +509,7 @@ def main():
     pantalla = pygame.display.set_mode(tam, pygame.RESIZABLE)
     pygame.display.set_caption("Cryonix")
     ojo, cam, reloj = Escena(*tam), Camara(), pygame.time.Clock()
+    human_eye = Human3DEye(tam)
     ui = pygame.font.SysFont("consolas,monospace", 18)
     dialogos = Dialogos()
 
@@ -662,7 +664,13 @@ def main():
         roto = abre < .15
         ojo.blanco, ojo.armado = caos.blanco(ahora), caos.armado(ahora)
         gx, gy = glitches.pupil_offset(tiempo_comportamiento)
-        ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, pupila, quieto, ahora % 1000, dt)
+        if ajustes.get("visual_theme", "glitchcore") == "human_3d":
+            human_eye.update(dt, limitar(mx + gx), limitar(my + gy))
+            if any(abs(i-ahora) < 0.04 for i in parpadeos):
+                human_eye.trigger_blink()
+            human_eye.draw(pantalla)
+        else:
+            ojo.dibujar(pantalla, limitar(mx + gx), limitar(my + gy), abre, pupila, quieto, ahora % 1000, dt)
 
         if ahora > prox_glitch:                    # ráfagas
             fin_glitch, prox_glitch = ahora + R(.15,.4), ahora + R(1.5, 4)
